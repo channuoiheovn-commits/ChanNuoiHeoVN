@@ -3147,13 +3147,8 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
 
             </View>
 
-            {/* Dòng chữ giải thích nghiệp vụ chìm nhã nhặn */}
-            <Text style={{ fontSize: 11, color: '#868e96', textAlign: 'center', marginTop: 4, paddingHorizontal: 12, lineHeight: 15 }}>
-              Vui lòng nhắn tin thông tin theo địa chỉ trên để được cấp tài khoản miễn phí.
-            </Text>
-
             <Text style={{ fontSize: 10, color: '#adb5bd', marginTop: 5, fontWeight: '500' }}>
-              © 2026 PigVN • Phiên bản Heo Nái - Heo Thịt 5.0
+              © 2026 PigVN • Phiên bản Heo Nái - Heo Thịt 6.1
             </Text>
           </View>
 
