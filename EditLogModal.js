@@ -11,6 +11,7 @@ import {
   Button
 } from 'react-native';
 import DateTimePickerModal from "react-native-modal-datetime-picker";
+import { parseToDateObject as docNgayVN } from './DateUtils'; // mở lịch đúng ngày đang chọn
 
 const EditLogModal = ({ 
   visible, 
@@ -76,6 +77,7 @@ const EditLogModal = ({
             
             <DateTimePickerModal 
               isVisible={typeof isEditDatePickerVisible !== 'undefined' ? isEditDatePickerVisible : false} 
+              date={(editNgay && docNgayVN(editNgay)) || new Date()}
               mode="date" 
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
               locale="vi_VN"

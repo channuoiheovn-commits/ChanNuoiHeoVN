@@ -139,8 +139,9 @@ const refONhapInput = React.useRef(null);
 
                 </View>
                <View style={[styles.rowInput, { marginBottom: 10 }]}>
-                  <TouchableOpacity style={[styles.dateButton, { borderColor: '#ffd3b6', backgroundColor: '#ffffff', height: 42, justifyContent: 'center', paddingHorizontal: 10, zIndex: 10000 }]} onPress={() => setDatePickerVisibility(true)}>
-                    <Text style={[styles.dateButtonText, { fontSize: 14 }]}>📅 {ngayHienThi}</Text>
+                  <TouchableOpacity style={[styles.dateButton, { borderColor: '#ffd3b6', backgroundColor: '#ffffff', minHeight: 42, justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 6, zIndex: 10000 }]} onPress={() => setDatePickerVisibility(true)}>
+                    {/* Chữ ngày luôn 1 dòng, tự thu nhỏ cho vừa ô khi máy để chữ lớn */}
+                    <Text maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.dateButtonText, { fontSize: 14 }]}>📅 {ngayHienThi}</Text>
                   </TouchableOpacity>
 
                   {!laSuKienBanHeo ? (
@@ -256,7 +257,7 @@ const refONhapInput = React.useRef(null);
 
                         return (
                           <Text style={{ fontSize: 12, color: '#155724', fontWeight: '700', lineHeight: 17 }}>
-                            Ngày dự đẻ:{" "}
+                            🐣 Ngày dự đẻ:{" "}
                             <Text style={{ color: '#d35400', fontWeight: '900' }}>
                               {tinhNgayDuKienDe(ngayHienThi)}
                               {chuoiTuanPhoiHienThi !== "" ? ` • (Tuần Phối: ${chuoiTuanPhoiHienThi})` : ""}
@@ -266,7 +267,7 @@ const refONhapInput = React.useRef(null);
                       })()}
                     </View>
                   )}
-                <DateTimePickerModal isVisible={isDatePickerVisible} mode="date" display="inline" locale="vi" onConfirm={(d) => { setNgayHienThi(formatVNDate(d)); setDatePickerVisibility(false); }} onCancel={() => setDatePickerVisibility(false)} confirmTextConfirm="Xác nhận" cancelText="Hủy" />
+                <DateTimePickerModal isVisible={isDatePickerVisible} date={(typeof parseToDateObject === 'function' && parseToDateObject(ngayHienThi)) || new Date()} mode="date" display="inline" locale="vi" onConfirm={(d) => { setNgayHienThi(formatVNDate(d)); setDatePickerVisibility(false); }} onCancel={() => setDatePickerVisibility(false)} confirmTextConfirm="Xác nhận" cancelText="Hủy" />
                 
                 <View style={{ marginBottom: 10, borderWidth: 1.2, borderColor: '#ffd3b6', borderRadius: 8, backgroundColor: '#ffffff', justifyContent: 'center', minHeight: 44 }}>
                   <View style={{ width: '100%' }}>
@@ -417,6 +418,7 @@ const refONhapInput = React.useRef(null);
   {/* POP-UP CHỌN NGÀY RIÊNG CHO BỘ LỌC TAB 1 */}
    <DateTimePickerModal 
     isVisible={typeof isFilterDatePickerVisible !== 'undefined' ? isFilterDatePickerVisible : false} 
+    date={(typeof parseToDateObject === 'function' && filterNgayTab1 && parseToDateObject(filterNgayTab1)) || new Date()}
     mode="date" 
     display="inline" // 🌟 ÉP PHẲNG BẢNG LỊCH CHỐNG CUỘN XOAY TRÒN
     locale="vi" 

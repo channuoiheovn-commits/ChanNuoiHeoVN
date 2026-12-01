@@ -489,7 +489,7 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
           onPress={bamMoSubTabNhatKyTiem}
           style={{ flex: 1, paddingVertical: 6, borderRadius: 15, backgroundColor: subTab === "inject_history" ? '#e65100' : 'transparent', borderWidth: subTab === "inject_history" ? 0.5 : 0, borderColor: '#ffd3b6', alignItems: 'center' }}
         >
-          <Text style={{ color: subTab === "inject_history" ? '#ffffff' : '#7f8c8d', fontSize: 11.5, fontWeight: 'bold' }}>📜 Số Tay Cá Nhân</Text>
+          <Text style={{ color: subTab === "inject_history" ? '#ffffff' : '#7f8c8d', fontSize: 11.5, fontWeight: 'bold' }}>📜 Sổ Tay Cá Nhân</Text>
         </TouchableOpacity>
       </View>
 

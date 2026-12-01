@@ -1,8 +1,9 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Modal, Alert, Animated, Easing } from 'react-native';
-import { layNoiCoHeoTheoTuan } from './ChoXepChuong';
+import { View, Text, TouchableOpacity, ScrollView, Modal, Alert, Animated, Easing, KeyboardAvoidingView, Platform } from 'react-native';
+import { layNoiCoHeoTheoTuan, ModalThaoTacHeo, OTuanChoXep, layDanhSachKhu } from './ChoXepChuong';
 import { tuoiDongChuong } from './SoHeoThit'; // 📍 heo của 1 tuần tuổi đang nằm ở đâu
 import FarmMapSubTab from './FarmMapSubTab';
+import ChonTuanGiaiDoan from './ChonTuanGiaiDoan'; // 🐷 chọn tuần theo giai đoạn (Bán / Hao hụt nhanh)
 import { duocSuaXoa, duocThem, NhanChiXem, NhanNguoiNhap, laChuTrai } from './nguoiNhap'; // 🔐 quyền + ✍️ người tạo
 
 const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLichSu, lichSuHeoThit, lichSuHeo, historyData, dataLichSu, openGiaiDoan, setOpenGiaiDoan, handleMoModalHeoThit, handleMoSuaHeoThit, handleXoaXoaNhatKyChuDong, handleXoaNhatKyChuDong,danhSachChuongThit, 
@@ -25,6 +26,8 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
   const [yeuCauMoChuong, setYeuCauMoChuong] = useState(null); // { tenKhu, tenChuong, lan } nhờ sơ đồ mở 1 ô chuồng
   const [tabCon, setTabCon] = useState('DAN'); // 'DAN' = Đàn heo · 'NANG_SUAT' = Cám & năng suất
   const [moLichSuCu, setMoLichSuCu] = useState(false); // 📜 Lịch sử bản cũ: thu gọn mặc định
+  const [thaoTacNhanh, setThaoTacNhanh] = useState(null); // ⚡ 'NHAP_HEO' | 'BAN_HEO' | 'HAO_HUT' — 3 nút nhập nhanh
+  const [tuanNhanh, setTuanNhanh] = useState(null);       // tuần tuổi đã chọn khi Bán / Hao hụt nhanh
 
   // 🧠 BỘ NÃO GOM MẢNG TOÀN CỤC: Đặt ở đỉnh file để nuôi sống khay hiển thị Nhật ký
   const mangLichSuGocRealTime = Array.isArray(danhSachLichSu) ? danhSachLichSu : 
@@ -84,6 +87,64 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
           );
         })}
       </View>
+
+      {/* ⚡ 3 NÚT NHẬP NHANH: vào là nhập được liền, không cần mở ô chuồng */}
+      {tabCon === 'DAN' && dataHeoThit && duocThem() && (
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+          {[
+            { ma: 'NHAP_HEO', ten: '+ Nhập đàn', nen: '#e8f1ff', vien: '#9ec5fe', chu: '#0b5ed7' },
+            { ma: 'BAN_HEO', ten: 'Bán heo', nen: '#e9f7ef', vien: '#a3d9b8', chu: '#1e7e34' },
+            { ma: 'HAO_HUT', ten: 'Hao hụt', nen: '#fdecec', vien: '#f5b5b5', chu: '#c82333' },
+          ].map((n) => (
+            <TouchableOpacity key={n.ma} activeOpacity={0.7} onPress={() => { setTuanNhanh(null); setThaoTacNhanh(n.ma); }}
+              style={{ flex: 1, paddingVertical: 11, borderRadius: 10, alignItems: 'center', backgroundColor: n.nen, borderWidth: 1, borderColor: n.vien }}>
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: n.chu }} numberOfLines={1}>{n.ten}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      {/* Nhập đàn: mở thẳng form nhập */}
+      {thaoTacNhanh === 'NHAP_HEO' && (
+        <ModalThaoTacHeo visible hanhDong="NHAP_HEO" tuoiBanDau={null}
+          choXepTheoTuoi={dsCho} danhSachKhu={layDanhSachKhu(chuongMoi)} danhSachChuongThit={chuongMoi}
+          userEmail={userEmail} setDongBoStatus={setDongBoStatus}
+          onDaGhi={(dong) => { if (dong && typeof setDanhSachChuongThit === 'function') setDanhSachChuongThit((prev) => [...(Array.isArray(prev) ? prev : []), dong]); }}
+          onClose={() => setThaoTacNhanh(null)} />
+      )}
+
+      {/* Bán / Hao hụt: bước 1 chọn tuần tuổi, bước 2 chọn lấy heo ở đâu + số con (cùng 1 cửa sổ, không mở chồng) */}
+      <Modal visible={thaoTacNhanh === 'BAN_HEO' || thaoTacNhanh === 'HAO_HUT'} transparent animationType="fade" onRequestClose={() => setThaoTacNhanh(null)}>
+        {/* ⌨️ Neo phía trên, không canh giữa -> bật / tắt bàn phím không bị nhảy */}
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 16, paddingTop: Platform.OS === 'ios' ? 60 : 30, paddingBottom: 16 }}>
+          {tuanNhanh ? (
+            <View style={{ flexShrink: 1 }}>
+              <TouchableOpacity onPress={() => setTuanNhanh(null)} style={{ alignSelf: 'flex-start', backgroundColor: '#ffffff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, marginBottom: 8 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#495057' }}>‹ Chọn tuần khác</Text>
+              </TouchableOpacity>
+              <ModalThaoTacHeo nhung visible hanhDong={thaoTacNhanh} tuoiBanDau={tuanNhanh}
+                choXepTheoTuoi={dsCho} danhSachKhu={layDanhSachKhu(chuongMoi)} danhSachChuongThit={chuongMoi}
+                userEmail={userEmail} setDongBoStatus={setDongBoStatus}
+                onDaGhi={(dong) => { if (dong && typeof setDanhSachChuongThit === 'function') setDanhSachChuongThit((prev) => [...(Array.isArray(prev) ? prev : []), dong]); }}
+                onClose={() => { setThaoTacNhanh(null); setTuanNhanh(null); }} />
+            </View>
+          ) : (
+            <View style={{ backgroundColor: '#ffffff', borderRadius: 14, padding: 16, flexShrink: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '900', color: thaoTacNhanh === 'BAN_HEO' ? '#1e7e34' : '#c82333' }}>{thaoTacNhanh === 'BAN_HEO' ? 'Bán heo' : 'Hao hụt'}</Text>
+              <Text style={{ fontSize: 12.5, color: '#6c757d', marginTop: 2, marginBottom: 10 }}>Chọn tuần tuổi của heo</Text>
+              <ScrollView style={{ flexShrink: 1 }}>
+                {cacTuan.some((x) => x.so > 0) ? (
+                  <ChonTuanGiaiDoan chon={null} onChon={(t) => setTuanNhanh(t)} mau={thaoTacNhanh === 'BAN_HEO' ? '#1e7e34' : '#c82333'}
+                    soTheoTuan={Object.fromEntries(cacTuan.map((x) => [x.tuoi, x.so]))} />
+                ) : <Text style={{ fontSize: 13, color: '#8a929a' }}>Chưa có heo trong báo cáo.</Text>}
+              </ScrollView>
+              <TouchableOpacity onPress={() => setThaoTacNhanh(null)} style={{ marginTop: 14, paddingVertical: 11, borderRadius: 8, backgroundColor: '#f1f3f5', alignItems: 'center' }}>
+                <Text style={{ fontWeight: 'bold', color: '#495057' }}>Đóng</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </Modal>
 
       {tabCon === 'NANG_SUAT' ? (
         <View style={{ backgroundColor: '#f8f9fa', borderRadius: 12, padding: 16 }}>

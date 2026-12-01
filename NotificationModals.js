@@ -7,9 +7,11 @@ import {
   TouchableOpacity, 
   ScrollView, 
   Platform,
-  Alert
+  Alert,
+  KeyboardAvoidingView
 } from 'react-native';
 import DateTimePickerModal from "react-native-modal-datetime-picker";
+import { parseToDateObject as docNgayVN } from './DateUtils'; // mở lịch đúng ngày đang chọn
 
 const NotificationModals = ({
   styles,
@@ -26,7 +28,7 @@ const NotificationModals = ({
   
   // 3. Props cho Modal Cai sữa nhanh tại chuồng
   isCaiSuaModalVisible, setIsCaiSuaModalVisible, caiSuaHeoItem,
-  caiSuaNgay, setCaiSuaNgay, caiSuaSoCon, setCaiSuaHeoSoCon,
+  caiSuaNgay, setCaiSuaNgay, caiSuaSoCon, setCaiSuaHeoSoCon, caiSuaGhiChu, setCaiSuaGhiChu,
   isCaiSuaDatePickerVisible, setCaiSuaDatePickerVisible,
   isCaiSuaDatePickerVisibility, setCaiSuaDatePickerVisibility,
   handleLuuCaiSuaNhanhTaiChuong,
@@ -128,8 +130,10 @@ const NotificationModals = ({
       </Modal>
       {/* 🍼 MODAL 3: HỘP THOẠI LÀM THỦ TỤC CAI SỮA NHANH NGAY TẠI CHUỒNG (TAB 4) */}
       <Modal visible={isCaiSuaModalVisible} transparent={true} animationType="fade" onRequestClose={() => setIsCaiSuaModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.popupCard, { width: '85%', padding: 18, borderRadius: 16 }]}>
+        {/* ⌨️ Bàn phím bật lên thì đẩy cửa sổ lên + cho vuốt, không che ô ghi chú */}
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 25 }} keyboardShouldPersistTaps="handled">
+          <View style={[styles.popupCard, { width: '100%', maxWidth: 420, padding: 18, borderRadius: 16 }]}>
             
             <View style={{ backgroundColor: '#fff5f5', borderWidth: 1, borderColor: '#fbc4c4', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', marginBottom: 15 }}>
               <Text style={{ fontSize: 13, fontWeight: '900', color: '#c82333', letterSpacing: 0.3 }}>Cai Sữa Nhanh</Text>
@@ -152,6 +156,7 @@ const NotificationModals = ({
 
             <DateTimePickerModal 
               isVisible={typeof isCaiSuaDatePickerVisible !== 'undefined' ? isCaiSuaDatePickerVisible : (typeof isCaiSuaDatePickerVisibility !== 'undefined' ? isCaiSuaDatePickerVisibility : false)} 
+              date={(caiSuaNgay && docNgayVN(caiSuaNgay)) || new Date()}
               mode="date" 
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
               locale="vi_VN"
@@ -168,14 +173,26 @@ const NotificationModals = ({
               cancelText="Hủy" 
             />
 
-            <Text style={{ fontWeight: 'bold', marginBottom: 4, fontSize: 13, color: '#333333' }}>Nhập số heo cai sữa đạt (con):</Text>
+            <Text style={{ fontWeight: 'bold', marginBottom: 4, fontSize: 13, color: '#333333' }}>Số heo cai sữa (con):</Text>
             <TextInput 
-              style={[styles.popupInput, { borderColor: '#ffd3b6', height: 42, paddingHorizontal: 12, color: '#111111', fontSize: 14, fontWeight: 'bold', textAlign: 'center', marginBottom: 20 }]} 
+              style={[styles.popupInput, { borderColor: '#ffd3b6', height: 42, paddingHorizontal: 12, color: '#111111', fontSize: 14, fontWeight: 'bold', textAlign: 'center', marginBottom: 4 }]} 
               placeholder="Nhập số lượng heo..." 
               keyboardType="numeric" 
               placeholderTextColor="#888888" 
               value={caiSuaSoCon} 
               onChangeText={setCaiSuaHeoSoCon} 
+              selectTextOnFocus
+            />
+            <Text style={{ fontSize: 11, color: '#8a929a', marginBottom: 12, textAlign: 'center' }}>Đã điền sẵn số heo con còn lại, sửa nếu khác.</Text>
+
+            <Text style={{ fontWeight: 'bold', marginBottom: 4, fontSize: 13, color: '#333333' }}>Ghi chú (nếu có):</Text>
+            <TextInput
+              style={[styles.popupInput, { borderColor: '#e0e0e0', minHeight: 42, paddingHorizontal: 12, paddingVertical: 8, color: '#111111', fontSize: 13.5, marginBottom: 18, textAlignVertical: 'top' }]}
+              placeholder="VD: heo đều, 2 con còi..."
+              placeholderTextColor="#aaaaaa"
+              value={caiSuaGhiChu || ''}
+              onChangeText={(t) => { if (typeof setCaiSuaGhiChu === 'function') setCaiSuaGhiChu(t); }}
+              multiline
             />
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -188,7 +205,8 @@ const NotificationModals = ({
             </View>
 
           </View>
-        </View>
+        </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 🏷️ MODAL 4: CẢNH BÁO MÃ TAI CHƯA KHAI BÁO THÊM NHANH */}

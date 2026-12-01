@@ -35,7 +35,7 @@ const thuHaiDauTuan = (d) => {
 const soTuanGiua = (a, b) => Math.round((thuHaiDauTuan(b) - thuHaiDauTuan(a)) / TUAN);
 const kepTuan = (t) => Math.min(30, Math.max(2, t)); // ô nhỏ nhất: 2 tuần (cai sữa sớm)
 
-export const tinhSoHeoThit = (danhSachLichSu, danhSachMaTai, homNay = new Date()) => {
+export const tinhSoHeoThit = (danhSachLichSu, danhSachMaTai, homNay = new Date(), dieuChinhTheoMe = {}) => {
   const o = {}; // Ô tuần 2..30
   for (let w = 2; w <= 30; w++) o[w] = 0;
   let theoMe = 0;
@@ -101,7 +101,9 @@ export const tinhSoHeoThit = (danhSachLichSu, danhSachMaTai, homNay = new Date()
         const daThai = naiThaiSo.has(ma) || (ngayThai !== null && ngayThai >= l.de._t);
         if (daThai) return;
         // 1. Theo mẹ
-        theoMe += so(l.de.chonNuoi) > 0 ? so(l.de.chonNuoi) : so(l.de.soHeo);
+        // Theo mẹ = số chọn nuôi − hao theo mẹ ± cộng / tách (nhập ở tab Đang Đẻ)
+        const goc = so(l.de.chonNuoi) > 0 ? so(l.de.chonNuoi) : so(l.de.soHeo);
+        theoMe += Math.max(0, goc + (Number((dieuChinhTheoMe || {})[l.de.id]) || 0));
       }
     });
   });
@@ -167,9 +169,9 @@ export const tuoiDongChuong = (dong, homNay = new Date()) => {
 
 const SK_BO_QUA_CHUONG = ['VAO_CAM', 'TIEM_VACCINE', 'DON_CHUONG', 'DOI_CHIEU'];
 
-export const tinhBaoCaoHeo = ({ danhSachLichSu, danhSachMaTai, danhSachChuongThit, homNay = new Date() }) => {
+export const tinhBaoCaoHeo = ({ danhSachLichSu, danhSachMaTai, danhSachChuongThit, homNay = new Date(), dieuChinhTheoMe = {} }) => {
   // 1. Theo mẹ + lứa đã cai + nhập/bán/hao hụt cũ (quy tắc như bản trước)
-  const goc = tinhSoHeoThit(danhSachLichSu, danhSachMaTai, homNay);
+  const goc = tinhSoHeoThit(danhSachLichSu, danhSachMaTai, homNay, dieuChinhTheoMe);
   const choXep = {}; // Ô heo chưa sắp xếp chuồng
   const trongChuong = {}; // các ô chuồng thật
   for (let w = 2; w <= 30; w++) { choXep[w] = so(w <= 4 ? goc[`${w} Tuần`] : goc[`t${w}`]); trongChuong[w] = 0; }

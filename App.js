@@ -1,3 +1,6 @@
+import { xoaViecCuaLuaDe, useViecChuongDe } from './ViecChuongDe';
+import { KhayThongBaoNho } from './ThongBaoNho';
+import { ManHinhCaiDat, docCoChu, luuCoChu } from './CaiDatApp'; // ⚙️ cài đặt cỡ chữ // ✅ thông báo nhỏ tự ẩn (thay Alert "Thành công")
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View, TextInput, Button, Alert, TouchableOpacity, FlatList, KeyboardAvoidingView, Platform, Modal, ActivityIndicator, ScrollView, SafeAreaView,
   Appearance,
@@ -5,6 +8,7 @@ import { StyleSheet, Text, View, TextInput, Button, Alert, TouchableOpacity, Fla
   TouchableWithoutFeedback,
   Keyboard,
   Animated,
+  StatusBar,
 
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
@@ -424,13 +428,19 @@ const [txtAlertNoiDung, setTxtAlertNoiDung] = useState({ tieuDe: '', maTai: '', 
   useEffect(() => {
     
     // Thọc thẳng lên kho chung lấy tài liệu "he_thong" nằm trong bảng "Thong_Bao"
-    getDoc(doc(db, "Thong_Bao", "he_thong"))
+    // Mạng chưa thông (mới mở app / sóng yếu) thì getDoc báo "offline": thử lại sau 5 giây, tối đa 3 lần, không làm phiền
+    let huy = false; let hen = null;
+    const layThongBao = (lan) => getDoc(doc(db, "Thong_Bao", "he_thong"))
       .then((snap) => {
-        if (snap.exists()) {
-          setTinNhanHeThongFirebase(snap.data()); // Nạp cục dữ liệu thông báo chung vào máy khách
-        }
+        if (!huy && snap.exists()) setTinNhanHeThongFirebase(snap.data()); // Nạp cục dữ liệu thông báo chung vào máy khách
       })
-      .catch(e => console.log("Lỗi đồng bộ đài phát tin Firebase:", e));
+      .catch(e => {
+        if (huy) return;
+        if (lan < 3) hen = setTimeout(() => layThongBao(lan + 1), 5000);
+        else console.log("Chưa lấy được thông báo hệ thống (mạng chưa thông):", e && e.code);
+      });
+    layThongBao(1);
+    return () => { huy = true; if (hen) clearTimeout(hen); };
   }, [currentTab]); // Cứ công nhân nhảy đổi Tab hoặc vừa mở app là tự động đồng bộ tin mới
 
 
@@ -733,6 +743,7 @@ const [nhomChiTietModal, setNhomChiTietModal] = useState('Phoi'); // Chỉ dùng
   const [caiSuaNgay, setCaiSuaNgay] = useState(formatVNDate(new Date()));
   const [isCaiSuaDatePickerVisible, setCaiSuaDatePickerVisibility] = useState(false);
   const [caiSuaSoCon, setCaiSuaHeoSoCon] = useState('');
+  const [caiSuaGhiChu, setCaiSuaGhiChu] = useState(''); // 📝 ghi chú cai sữa nhanh (không bắt buộc)
 
     // ========================================================
   // 🚀 BAN VA TOI CAO: KHAY LUU TRU BO LICH VACXIN VA KHAM THAI RIENG BIET
@@ -1029,7 +1040,7 @@ const [dataHeoThit, setDataHeoThit] = useState(null);
     setDongBoStatus('⏳ Đang xách định danh tính Cloud...');
 
     // 1. Kích hoạt cổng xác thực Firebase đám mây
-    signInWithEmailAndPassword(auth, typedEmail.toLowerCase().trim(), typedPassword)
+    signInWithEmailAndPassword(auth, typedEmail.toLowerCase().replace(/\s+/g, ''), typedPassword) // bỏ mọi khoảng trắng lỡ gõ trong email
       .then(async (userCredential) => {
         // 📝 Chưa xác minh email -> chưa cho vào app, chuyển sang màn hình xác minh
         if (!userCredential.user.emailVerified) {
@@ -1099,12 +1110,24 @@ const [dataHeoThit, setDataHeoThit] = useState(null);
       })
       .catch((error) => {
         setIsAuthLoading(false);
-        setDongBoStatus('❌ Sai mã truy cập');
-        let chuoiLoi = "Không thể kết nối hệ thống Cloud. Vui lòng kiểm tra mạng!";
-        if (error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+        setDongBoStatus('❌ Chưa đăng nhập được');
+        // 🔑 Báo ĐÚNG lý do theo mã lỗi của Firebase (trước đây mọi lỗi khác đều báo "kiểm tra mạng" -> khách hiểu nhầm)
+        const ma = String((error && error.code) || '');
+        let chuoiLoi;
+        if (ma === 'auth/wrong-password' || ma === 'auth/user-not-found' || ma === 'auth/invalid-credential' || ma === 'auth/invalid-login-credentials') {
           chuoiLoi = "Số tài khoản hoặc Mật mã không chính xác. Vui lòng nhập lại!";
+        } else if (ma === 'auth/too-many-requests') {
+          chuoiLoi = "Tài khoản đang bị tạm khóa vì nhập sai mật mã nhiều lần.\n\nVui lòng đợi khoảng 15–30 phút rồi thử lại. Nếu quên mật mã, vui lòng liên hệ PigVN để được hỗ trợ.";
+        } else if (ma === 'auth/invalid-email') {
+          chuoiLoi = "Email không đúng định dạng. Vui lòng kiểm tra lại (không có khoảng trắng, đúng dạng ten@gmail.com).";
+        } else if (ma === 'auth/user-disabled') {
+          chuoiLoi = "Tài khoản này đã bị khóa. Vui lòng liên hệ PigVN để được hỗ trợ.";
+        } else if (ma === 'auth/network-request-failed') {
+          chuoiLoi = "Không kết nối được máy chủ. Vui lòng kiểm tra mạng (thử đổi Wifi / 4G) và kiểm tra NGÀY GIỜ trên điện thoại có đúng không, rồi thử lại.";
+        } else {
+          chuoiLoi = "Không thể kết nối hệ thống Cloud. Vui lòng kiểm tra mạng và thử lại!";
         }
-        Alert.alert("Lỗi truy cập", chuoiLoi);
+        Alert.alert("Lỗi truy cập", chuoiLoi + (ma ? `\n\n(Mã lỗi: ${ma})` : ''));
       });
   };
 const batDauLangNgheFirestore = (emailChuan) => {
@@ -2205,6 +2228,8 @@ else if (checkSuKien === "đẻ" || checkSuKien === "de" || checkSuKien === "cai
     // 🌟 BƯỚC 3: PHÁT LỆNH XOÁ THẲNG LÊN CLOUD FIRESTORE (TỐC ĐỘ SIÊU TỐC)
     try {
       await deleteDoc(doc(db, "Du_Lieu_Goc", item.id));
+      // 🐷 Xóa hẳn dòng Đẻ -> xóa luôn việc chuồng đẻ (tick vắc xin) của lứa đó
+      if (String(item.suKien || "").trim().normalize("NFC") === "Đẻ") xoaViecCuaLuaDe(item.id);
       setDongBoStatus('✅ Đã xoá dữ liệu vĩnh viễn!');
       
       // Cập nhật ngầm bộ nhớ đệm: xếp hàng từng lượt, để 2 lần xóa liền nhau không ghi đè lên nhau
@@ -2285,7 +2310,9 @@ else if (checkSuKien === "đẻ" || checkSuKien === "de" || checkSuKien === "cai
     // Nếu kiểm tra an toàn (nái đang Đẻ nuôi con bình thường), mở khóa Pop-up nhập liệu
     setCaiSuaHeoItem(itemNai);
     setCaiSuaNgay(formatVNDate(new Date())); // Mặc định ngày hôm nay
-    setCaiSuaHeoSoCon(''); // Trống số lượng con
+    // Điền sẵn số heo con còn lại (chọn nuôi − hao theo mẹ ± cộng thêm) do tab Đang Đẻ tính sẵn
+    setCaiSuaHeoSoCon(itemNai.soConConLai !== undefined && itemNai.soConConLai !== null ? String(itemNai.soConConLai) : '');
+    setCaiSuaGhiChu('');
     setIsCaiSuaModalVisible(true);
   };
 
@@ -2309,12 +2336,12 @@ else if (checkSuKien === "đẻ" || checkSuKien === "de" || checkSuKien === "cai
       id: idSuKienCaiSua,
       userEmail: emailChuoiSach,
       thoiGianNhap: chuoiGioNhap,
-      ngay: ngayHienThi ? ngayHienThi.toString().trim() : formatVNDate(new Date()), // Đồng bộ lấy trục ngày hiển thị của trại
+      ngay: caiSuaNgay ? caiSuaNgay.toString().trim() : formatVNDate(new Date()), // 📅 đúng ngày chọn trong cửa sổ Cai sữa nhanh
       maTai: maTaiInHoa,
       suKien: "Cai Sữa",
       soHeo: laySoAnToan(caiSuaSoCon).toString(), 
       khoThai: "0", coiCoc: "0", chetNgop: "0", chonNuoi: "0", // Ép tĩnh về chữ số 0 để không lỗi bộ lọc Excel
-      ghiChu: "Cai sữa nhanh tại ô chuồng đẻ",
+      ghiChu: caiSuaGhiChu && caiSuaGhiChu.trim() ? caiSuaGhiChu.trim() : "Cai sữa nhanh tại ô chuồng đẻ",
       tuanBan: "" 
     };
 
@@ -2955,11 +2982,20 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
   // 🐷 SỐ HEO THỊT THEO MẸ: tính ngay trên app từ nhật ký (đẻ, cai sữa, nhập đàn, bán, hao hụt),
   // không còn lấy từ sheet So_Heo_Thit_Hien_Tai. Riêng 2 số dự kiến cám vẫn lấy từ Sheet (chưa chuyển).
   // 📦 Báo cáo theo tuần tuổi (theo mẹ + lứa cai sữa + nhập/bán/hao hụt), kèm số đang nằm trong ô chuồng và chờ xếp chuồng
+  // 🐖 Dữ liệu chuồng đẻ (hao hụt / cộng / tách heo con theo mẹ, việc chuồng đẻ): đọc 1 lần ở đây,
+  //    dùng chung cho tab Đang Đẻ và báo cáo Heo thịt (không mở 2 đường đọc Firestore)
+  // ⚙️ Cài đặt cỡ chữ (lưu trên máy). Đổi cỡ chữ -> vẽ lại toàn màn hình chính (key) để mọi chữ nhận cỡ mới
+  const [coChu, setCoChu] = useState('MAY');
+  const [hienCaiDat, setHienCaiDat] = useState(false);
+  useEffect(() => { docCoChu().then((m) => setCoChu(m)); }, []);
+  const doiCoChu = (ma) => { luuCoChu(ma).then((m) => setCoChu(m)); };
+
+  const duViecChuongDe = useViecChuongDe({ danhSachLichSu, cauHinhVacXin: danhSachCauHinhVacXin, userEmail, parseToDateObject });
   const dataHeoThitApp = React.useMemo(() => {
     const soNai = (Array.isArray(global.danhSachCapNhatTrangThai) && global.danhSachCapNhatTrangThai.length) ? global.danhSachCapNhatTrangThai : danhSachMaTai;
-    const kq = tinhBaoCaoHeo({ danhSachLichSu, danhSachMaTai: soNai, danhSachChuongThit });
+    const kq = tinhBaoCaoHeo({ danhSachLichSu, danhSachMaTai: soNai, danhSachChuongThit, dieuChinhTheoMe: duViecChuongDe.dieuChinhTheoMe });
     return { ...kq, camHeoThit: dataHeoThit ? dataHeoThit.camHeoThit : '0', camHeoNai: dataHeoThit ? dataHeoThit.camHeoNai : '0' };
-  }, [danhSachLichSu, danhSachMaTai, danhSachChuongThit, dataHeoThit, global.danhSachCapNhatTrangThai]);
+  }, [danhSachLichSu, danhSachMaTai, danhSachChuongThit, dataHeoThit, global.danhSachCapNhatTrangThai, duViecChuongDe.dieuChinhTheoMe]);
 
   if (!isLoggedIn && manHinhDangNhap === 'dangKy') {
     return (
@@ -3111,10 +3147,13 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
 
             </View>
 
-          
+            {/* Dòng chữ giải thích nghiệp vụ chìm nhã nhặn */}
+            <Text style={{ fontSize: 11, color: '#868e96', textAlign: 'center', marginTop: 4, paddingHorizontal: 12, lineHeight: 15 }}>
+              Vui lòng nhắn tin thông tin theo địa chỉ trên để được cấp tài khoản miễn phí.
+            </Text>
 
             <Text style={{ fontSize: 10, color: '#adb5bd', marginTop: 5, fontWeight: '500' }}>
-              © 2026 PigVN • Quản lý chăn nuôi Heo • Phiên bản 6.0
+              © 2026 PigVN • Phiên bản Heo Nái - Heo Thịt 5.0
             </Text>
           </View>
 
@@ -3128,10 +3167,45 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
     
 // 🎯 BẢN VÁ TRẢ VỀ NỀN PHẲNG TRONG APP.JS: Khóa thuộc tính behavior để cấm ép uổng toàn màn hình
 <KeyboardAvoidingView 
+  key={`coChu_${coChu}`}
   behavior={undefined} 
-  style={styles.mainWrapper}
+  style={[styles.mainWrapper, (currentTab === 'heo_de' || currentTab === 'ma_tai') ? { paddingTop: 0 } : null, currentTab === 'heo_de' ? { backgroundColor: '#f5f6f8' } : null]}
 >
 
+      {/* 🐖 Tab Đang Đẻ: thanh xanh + ô tìm kiếm bo tròn (thay cho dòng tài khoản / đăng xuất) */}
+      <StatusBar barStyle={(currentTab === 'heo_de' || currentTab === 'ma_tai') ? 'light-content' : 'dark-content'} backgroundColor={(currentTab === 'heo_de' || currentTab === 'ma_tai') ? '#f57c00' : '#ffffff'} />
+      {(currentTab === 'heo_de' || currentTab === 'ma_tai') ? (() => {
+        // 🔎 Thanh cam + ô tìm kiếm dùng chung cho tab Đang Đẻ và tab Sổ Tai
+        const laSoTai = currentTab === 'ma_tai';
+        const giaTri = laSoTai ? searchTxtTab2 : searchTxtTab4;
+        const datGiaTri = laSoTai ? setSearchTxtTab2 : setSearchTxtTab4;
+        return (
+        <View style={{ paddingTop: Platform.OS === 'ios' ? 54 : 38, paddingBottom: 12, paddingHorizontal: 14, backgroundColor: '#f57c00' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 22, height: 44, paddingHorizontal: 16 }}>
+            <Text style={{ fontSize: 15, color: '#9aa3ab', marginRight: 8 }}>🔍</Text>
+            <TextInput
+              style={{ flex: 1, fontSize: 15, color: '#111111', paddingVertical: 0 }}
+              placeholder={laSoTai ? 'Nhập mã tai để tìm kiếm...' : 'Tìm mã tai heo đang đẻ...'}
+              placeholderTextColor="#8a929a"
+              value={giaTri}
+              onChangeText={datGiaTri}
+              autoCapitalize="characters"
+              returnKeyType="search"
+            />
+            {giaTri ? (
+              <TouchableOpacity onPress={() => datGiaTri('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Text style={{ fontSize: 16, color: '#9aa3ab', fontWeight: '700' }}>✕</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+        );
+      })()
+      : (currentTab === 'heo_thit' || currentTab === 'thong_ke' || currentTab === 'tasks') ? (
+        // 🐷 Heo thịt + 📊 Thống kê + 📅 Việc cần làm: ẩn dòng tài khoản / đăng xuất cho gọn (giống tab Đang Đẻ)
+        <View style={{ height: 4 }} />
+      ) : (
+      <>
       {/* 🚀 BANNER TĨNH CỐ ĐỊNH TRÊN ĐỈNH: Luôn luôn hiện ở mọi Tab, không che khuất chữ */}
       <View style={{
         paddingTop: Platform.OS === 'ios' ? 35 : 12, 
@@ -3214,19 +3288,26 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
       </View>
     </TouchableOpacity>
 
-   
+    {/* Tên app (thay nút 🔄 cũ) */}
+    <Text style={{ fontSize: 13, fontWeight: '900', color: '#e65100', letterSpacing: 0.3 }}>PigVN</Text>
+
   </View>
 
-  {/* LỀ PHẢI: Chữ phiên bản */}
-  <Text style={{ fontSize: 9, fontWeight: '700', color: '#28a745', fontStyle: 'italic' }}>
-    Quản lý chăn nuôi Heo PigVN • Phiên bản 6.0
-  </Text>
+  {/* LỀ PHẢI: ⚙️ Nút cài đặt (cỡ chữ...) - ai cũng thấy */}
+  <TouchableOpacity
+    activeOpacity={0.6} onPress={() => setHienCaiDat(true)}
+    style={{ backgroundColor: '#f0f3f4', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 15, borderWidth: 0.5, borderColor: '#bdc3c7' }}
+  >
+    <Text style={{ color: '#495057', fontSize: 10.5, fontWeight: 'bold' }}>⚙️ Cài đặt</Text>
+  </TouchableOpacity>
 
 </View>
         </View>
 
 
       </View>
+      </>
+      )}
 
       
 
@@ -3363,6 +3444,9 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
   danhSachMaTai={danhSachMaTai}
   
   handleMoModalCaiSuaNhanh={handleMoModalCaiSuaNhanh}
+  cauHinhVacXin={danhSachCauHinhVacXin}
+  userEmail={userEmail}
+  duViec={duViecChuongDe}
 />
 
 
@@ -3554,16 +3638,16 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
           {/* TAB 1: NHẬP LIỆU */}
           <TouchableOpacity activeOpacity={0.7} onPress={() => setCurrentTab('nhap_lieu')} style={{ flex: 1 }}>
             <View style={{ backgroundColor: currentTab === 'nhap_lieu' ? '#fff0e6' : '#f8f9fa', borderRadius: 8, width: '100%', height: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: currentTab === 'nhap_lieu' ? '#ffd3b6' : '#eef2f5' }}>
-              <Text style={{ fontSize: 12, fontWeight: currentTab === 'nhap_lieu' ? '800' : '600', color: currentTab === 'nhap_lieu' ? '#e65100' : '#495057' }}>📝 Nhập Liệu</Text>
+              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: 12, fontWeight: currentTab === 'nhap_lieu' ? '800' : '600', color: currentTab === 'nhap_lieu' ? '#e65100' : '#495057' }}>📝 Nhập Liệu</Text>
             </View>
           </TouchableOpacity>
           
           {/* TAB 2: SỔ MÃ TAI */}
           <TouchableOpacity activeOpacity={0.7} onPress={() => setCurrentTab('ma_tai')} style={{ flex: 1 }}>
             <View style={{ backgroundColor: currentTab === 'ma_tai' ? '#fff0e6' : '#f8f9fa', borderRadius: 8, width: '100%', height: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 0.5, borderColor: currentTab === 'ma_tai' ? '#ffd3b6' : '#eef2f5' }}>
-              <Text style={{ fontSize: 12, fontWeight: currentTab === 'ma_tai' ? '800' : '600', color: currentTab === 'ma_tai' ? '#e65100' : '#495057' }}>🏷️ Sổ Tai</Text>
+              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: 12, fontWeight: currentTab === 'ma_tai' ? '800' : '600', color: currentTab === 'ma_tai' ? '#e65100' : '#495057' }}>🏷️ Sổ Tai</Text>
               <View style={{ backgroundColor: currentTab === 'ma_tai' ? '#e65100' : '#28a745', paddingHorizontal: 4, paddingVertical: 0.5, borderRadius: 4 }}>
-                <Text style={{ fontSize: 8.5, fontWeight: '900', color: '#ffffff' }}>
+                <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 8.5, fontWeight: '900', color: '#ffffff' }}>
                   {(() => {
                     const mangRamTabNutDay = global.danhSachCapNhatTrangThai || [];
                     return String(mangRamTabNutDay.filter(heo => {
@@ -3580,7 +3664,7 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
           {/* TAB 3: QUY TRÌNH */}
           <TouchableOpacity activeOpacity={0.7} onPress={() => setCurrentTab('tasks')} style={{ flex: 1 }}>
             <View style={{ backgroundColor: currentTab === 'tasks' ? '#fff0e6' : '#f8f9fa', borderRadius: 8, width: '100%', height: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: currentTab === 'tasks' ? '#ffd3b6' : '#eef2f5' }}>
-<Text style={{ fontSize: 12, fontWeight: currentTab === 'tasks' ? '800' : '600', color: currentTab === 'tasks' ? '#e65100' : '#495057' }}>📅 Việc Cần Làm</Text>
+<Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: 12, fontWeight: currentTab === 'tasks' ? '800' : '600', color: currentTab === 'tasks' ? '#e65100' : '#495057' }}>📅 Việc Cần Làm</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -3591,9 +3675,9 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
                    {/* TAB 4: ĐANG ĐẺ - ĐÃ ĐỒNG BỘ PHẲNG THEO TOÁN TỬ PICKER TRUNG TÂM */}
           <TouchableOpacity activeOpacity={0.7} onPress={() => setCurrentTab('heo_de')} style={{ flex: 1 }}>
             <View style={{ backgroundColor: currentTab === 'heo_de' ? '#fff0e6' : '#f8f9fa', borderRadius: 8, width: '100%', height: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 0.5, borderColor: currentTab === 'heo_de' ? '#ffd3b6' : '#eef2f5' }}>
-              <Text style={{ fontSize: 12, fontWeight: currentTab === 'heo_de' ? '800' : '600', color: currentTab === 'heo_de' ? '#e65100' : '#495057' }}>🐖 Đang Đẻ</Text>
+              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: 12, fontWeight: currentTab === 'heo_de' ? '800' : '600', color: currentTab === 'heo_de' ? '#e65100' : '#495057' }}>🐖 Đang Đẻ</Text>
               <View style={{ backgroundColor: currentTab === 'heo_de' ? '#e65100' : '#28a745', paddingHorizontal: 4, paddingVertical: 0.5, borderRadius: 4 }}>
-                <Text style={{ fontSize: 8.5, fontWeight: '900', color: '#ffffff' }}>
+                <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 8.5, fontWeight: '900', color: '#ffffff' }}>
                   {(() => {
                     // Bốc trọn mảng trạng thái nái real-time trung tâm ra tính toán
                     const danhSachGoc = Array.isArray(global.danhSachCapNhatTrangThai) ? global.danhSachCapNhatTrangThai : [];
@@ -3614,7 +3698,7 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
  {/* TAB 6: THỐNG KÊ */}
           <TouchableOpacity activeOpacity={0.7} onPress={() => setCurrentTab('thong_ke')} style={{ flex: 1 }}>
             <View style={{ backgroundColor: currentTab === 'thong_ke' ? '#fff0e6' : '#f8f9fa', borderRadius: 8, width: '100%', height: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: currentTab === 'thong_ke' ? '#ffd3b6' : '#eef2f5' }}>
-              <Text style={{ fontSize: 12, fontWeight: currentTab === 'thong_ke' ? '800' : '600', color: currentTab === 'thong_ke' ? '#e65100' : '#495057' }}>📊 Thống Kê</Text>
+              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: 12, fontWeight: currentTab === 'thong_ke' ? '800' : '600', color: currentTab === 'thong_ke' ? '#e65100' : '#495057' }}>📊 Thống Kê</Text>
             </View>
           </TouchableOpacity>
                    {/* TAB 5: HEO THỊT ĐÃ ĐƯỢC KHÔI PHỤC KẾT CẤU CHỮ VÀ SỐ REAL-TIME */}
@@ -3622,11 +3706,11 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
             <View style={{ backgroundColor: currentTab === 'heo_thit' ? '#fff0e6' : '#f8f9fa', borderRadius: 8, width: '100%', height: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 0.5, borderColor: currentTab === 'heo_thit' ? '#ffd3b6' : '#eef2f5' }}>
               
               {/* Dòng chữ hiển thị tiêu đề nút bấm */}
-              <Text style={{ fontSize: 12, fontWeight: currentTab === 'heo_thit' ? '800' : '600', color: currentTab === 'heo_thit' ? '#e65100' : '#495057' }}>🏠 Heo Thịt</Text>
+              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: 12, fontWeight: currentTab === 'heo_thit' ? '800' : '600', color: currentTab === 'heo_thit' ? '#e65100' : '#495057' }}>🏠 Heo Thịt</Text>
               
               {/* Khối huy hiệu bốc trực tiếp số tổng sống sau khi đã được trạm useEffect xử lý bù trừ */}
               {/* <View style={{ backgroundColor: currentTab === 'heo_thit' ? '#e65100' : '#28a745', paddingHorizontal: 4, paddingVertical: 0.5, borderRadius: 4 }}>
-                <Text style={{ fontSize: 8.5, fontWeight: '900', color: '#ffffff' }}>
+                <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 8.5, fontWeight: '900', color: '#ffffff' }}>
                   {String(dataHeoThitApp.tongHeoThit)}
                 </Text>
               </View> */}
@@ -3670,6 +3754,8 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
   setCaiSuaNgay={setCaiSuaNgay}
   caiSuaSoCon={caiSuaSoCon}
   setCaiSuaHeoSoCon={setCaiSuaHeoSoCon}
+  caiSuaGhiChu={caiSuaGhiChu}
+  setCaiSuaGhiChu={setCaiSuaGhiChu}
   isCaiSuaDatePickerVisible={typeof isCaiSuaDatePickerVisible !== 'undefined' ? isCaiSuaDatePickerVisible : false}
   setCaiSuaDatePickerVisible={typeof setCaiSuaDatePickerVisible !== 'undefined' ? setCaiSuaDatePickerVisible : () => {}}
   isCaiSuaDatePickerVisibility={typeof isCaiSuaDatePickerVisibility !== 'undefined' ? isSuaHeoThitDatePickerVisibility : false}
@@ -3896,6 +3982,11 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
   </View>
 </Modal>
 
+      {/* ⚙️ Cửa sổ cài đặt */}
+      <ManHinhCaiDat visible={hienCaiDat} onClose={() => setHienCaiDat(false)} coChu={coChu} onDoiCoChu={doiCoChu} />
+
+      {/* ✅ Thông báo nhỏ: hiện ngay trên thanh tab dưới cùng rồi tự ẩn */}
+      <KhayThongBaoNho cachDay={94 + (insets.bottom > 0 ? insets.bottom : 6) + 14} />
 
     </KeyboardAvoidingView>
   

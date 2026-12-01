@@ -28,13 +28,15 @@ import NutSuaXoaNhatKy, { timDongCap } from './NutSuaXoaNhatKy'; // ✏️🗑 S
 import { BoLocThoiGian, BO_LOC_MAC_DINH, locTheoThoiGian } from './BoLocThoiGian'; // 📅 Lọc nhật ký theo tuần/tháng/năm
 import { NhanNguoiNhap, chanNeuKhongDuQuyen, laChuTrai, duocThem, duocSuaXoa } from './nguoiNhap';
 import { MaterialCommunityIcons } from '@expo/vector-icons'; // icon nét mảnh cho 4 nút chính ô chuồng
+import { baoNho } from './ThongBaoNho'; // ✅ thông báo nhỏ tự ẩn
 const HIEN_ICON_NUT_CHUONG = true; // đổi thành false nếu muốn quay lại nút chỉ có chữ // ✍️ Hiện "Nhập bởi" + 🔐 quyền
 
 const { width } = Dimensions.get('window');
 
 // 🍏 iPhone: Alert bật đúng lúc cửa sổ (Modal) đang đóng sẽ bị kẹt sau màn hình -> app như bị treo.
 // Đợi cửa sổ đóng xong (~0,65 giây) rồi mới báo thành công.
-const baoSauKhiDong = (tieuDe, noiDung) => setTimeout(() => Alert.alert(tieuDe, noiDung), 650);
+// ✅ Báo lưu xong bằng thông báo nhỏ tự ẩn (không dùng hộp Alert: lệch giao diện + dễ kẹt iPhone khi cửa sổ đang đóng)
+const baoSauKhiDong = (tieuDe, noiDung) => baoNho(noiDung || 'Đã lưu', 'ok', 400);
 
 const FarmMapSubTab = ({ 
   danhSachChuongThit, 
@@ -279,7 +281,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
     }).then(chuongTrongLocal => {
       setIsCreatingRoom(false);
       if (typeof setDongBoStatus === 'function') setDongBoStatus("✅ Đã dựng chuồng trống!");
-      Alert.alert("Đã tạo ô chuồng", `Ô ${maChuongMoiInput.trim()} · Khu ${khuChuan}`);
+      baoNho(`Đã tạo ô ${maChuongMoiInput.trim()} · Khu ${khuChuan}`, 'ok', 400);
       if (typeof setDanhSachChuongThit === 'function') { setDanhSachChuongThit(prev => [...(Array.isArray(prev) ? prev : []), chuongTrongLocal]); }
       setMaChuongMoiInput(""); setGhiChuMoiInput(""); setIsCreateFormOpen(false);
     }).catch(() => {
@@ -397,7 +399,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
     // 🧠 BUOC 3: Cap nhat nong vao RAM ao cac dong vua ghi
     .then(cacDongDaGhi => {
       setIsSaving(false);
-      Alert.alert("Đã dọn trống hoàn toàn 🧹", `Chuồng số [ ${chuongCanXoa} ] đã triệt tiêu sạch bách toàn bộ các lứa tuổi lợn về số 0.`);
+      baoNho(`Đã dọn trống ô ${chuongCanXoa}`, 'ok', 400);
 
       if (typeof setDanhSachChuongThit === 'function') {
         setDanhSachChuongThit(prev => [...(Array.isArray(prev) ? prev : []), ...cacDongDaGhi]);
@@ -699,6 +701,8 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
           {/* ========================================== */}
           {/* Ô CHUỒNG: nơi duy nhất để Nhập / Bán / Hao hụt / Luân chuyển */}
           {/* ========================================== */}
+          {/* 🔲 Khung viền bọc phần Ô chuồng: tách khỏi báo cáo heo thịt phía trên và nhật ký phía dưới */}
+          <View style={{ borderWidth: 1.5, borderColor: '#d0d7de', borderRadius: 14, paddingTop: 12, paddingHorizontal: 10, paddingBottom: 0, backgroundColor: '#fbfcfd', marginTop: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingLeft: 2 }}>
             <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#1a1f23' }}>Ô CHUỒNG</Text>
             <View style={{ flexDirection: 'row', gap: 14 }}>
@@ -817,6 +821,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                     {`Tuần Tuổi: ${dsCho.map((x) => x.tuoi).join(', ')}`}
                   </Text>
                 )}
+                <Text style={{ fontSize: 11, color: '#8a929a', marginTop: 6 }}>Bạn có thể tạo ô chuồng và luân chuyển heo xuống từng ô để quản lí chi tiết hơn.</Text>
               </TouchableOpacity>
             );
           })()}
@@ -836,6 +841,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
               </TouchableOpacity>
             );
           })()}
+          </View>
 
 
 
@@ -1921,13 +1927,8 @@ if (tuoiGhiSo < 1) {
                         setSoHeoInput(""); setTuanTuoiInput(""); setGhiChuInput("");
 
                         // 🚀 Đợi Modal con đóng animation xong (tránh 2 Modal lồng nhau + Alert chen cùng lúc) rồi mới hiện thông báo
-                        setTimeout(() => {
-                          Alert.alert(
-                            "Thành công 🎉",
-    
-                            [{ text: "OK", onPress: () => { setIsActionModalVisible(false); setSelectedChuongGop(null); } }]
-                          );
-                        }, 300);
+                        setIsActionModalVisible(false); setSelectedChuongGop(null);
+                        baoNho('Đã sửa dòng nhật ký', 'ok', 400);
                       }
                     }).catch(() => { 
                       if (typeof setIsSaving === 'function') setIsSaving(false);

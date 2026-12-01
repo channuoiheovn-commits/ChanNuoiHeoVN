@@ -7,6 +7,9 @@ import {
   TouchableOpacity 
 } from 'react-native';
 import { layCacLuaDeCuaNai } from './SoHeoThit';
+import { collection, query, where, documentId, getDocs } from 'firebase/firestore';
+import { db } from './FirebaseConfig';
+import { TEN_COLLECTION_VIEC_CHUONG_DE, maDoc } from './ViecChuongDe'; // 🐖 hao hụt / cộng tách theo từng lứa
 import DanhGiaNai from './DanhGiaNai'; // ⭐ tab đánh giá nái // 📜 lịch sử lứa đẻ lấy từ nhật ký nhập liệu
 
 const SowDetailModal = ({ 
@@ -39,6 +42,45 @@ const SowDetailModal = ({
   };
 
   const maTaiModal = selectedHeoDetail?.maTai?.toString().toUpperCase().trim() || "";
+
+  // 🐖 Hao hụt theo mẹ + cộng / tách của TỪNG LỨA (đọc 1 lần khi mở chi tiết nái, theo mã các lần đẻ)
+  const [haoTheoLua, setHaoTheoLua] = React.useState({}); // id document -> data
+  const [moHaoLua, setMoHaoLua] = React.useState(null);   // lứa đang bung danh sách chi tiết
+  const chuoiIdDe = React.useMemo(() => (visible && maTaiModal
+    ? layCacLuaDeCuaNai(danhSachLichSu, maTaiModal, selectedHeoDetail?.luaGoc || selectedHeoDetail?.nhom).map((l) => l.id).filter(Boolean).join('|')
+    : ''), [visible, maTaiModal, danhSachLichSu]);
+  React.useEffect(() => {
+    if (!chuoiIdDe) { setHaoTheoLua({}); return undefined; }
+    let conSong = true;
+    const ma = chuoiIdDe.split('|').map(maDoc);
+    (async () => {
+      const kq = {};
+      try {
+        for (let i = 0; i < ma.length; i += 30) {
+          const snap = await getDocs(query(collection(db, TEN_COLLECTION_VIEC_CHUONG_DE), where(documentId(), 'in', ma.slice(i, i + 30))));
+          snap.docs.forEach((d) => { kq[d.id] = d.data(); });
+        }
+      } catch (e) { console.log('Đọc hao hụt theo lứa lỗi:', e && e.code); }
+      if (conSong) setHaoTheoLua(kq);
+    })();
+    return () => { conSong = false; };
+  }, [chuoiIdDe]);
+  const tomTatHaoLua = (idDe) => {
+    const d = haoTheoLua[maDoc(idDe)];
+    if (!d) return null;
+    const dsHao = Object.values(d.haoHut || {}).filter(Boolean);
+    const dsGhep = Object.values(d.ghepBay || {}).filter(Boolean);
+    if (!dsHao.length && !dsGhep.length) return null;
+    const hao = dsHao.reduce((t, x) => t + (Number(x.soCon) || 0), 0);
+    const ghep = dsGhep.reduce((t, x) => t + (Number(x.soCon) || 0), 0);
+    const theoLyDo = {};
+    dsHao.forEach((x) => { theoLyDo[x.lyDo || 'Khác'] = (theoLyDo[x.lyDo || 'Khác'] || 0) + (Number(x.soCon) || 0); });
+    const chiTiet = [
+      ...dsHao.map((x) => ({ ngay: x.ngay, chu: `−${x.soCon} con · ${x.lyDo || 'Khác'}`, ghiChu: x.ghiChu, mau: '#c82333' })),
+      ...dsGhep.map((x) => ({ ngay: x.ngay, chu: x.voiMaTai ? (x.soCon > 0 ? `+${x.soCon} con ← ${x.voiMaTai}` : `${x.soCon} con → ${x.voiMaTai}`) : (x.soCon > 0 ? `+${x.soCon} con · cộng thêm` : `${x.soCon} con · tách bớt`), ghiChu: x.ghiChu, mau: '#0b6e99' })),
+    ].sort((a, b) => String(a.ngay || '').split('/').reverse().join('').localeCompare(String(b.ngay || '').split('/').reverse().join('')));
+    return { hao, ghep, theoLyDo, chiTiet };
+  };
 
   // 🎯 BẢN VÁ TRUY VẾT TỐI CAO: Bốc trọn vẹn thông tin lứa và trạng thái sống mới nhất ngoài RAM đàn nái
   const duLieuNaiMoiNhatRealTime = (() => {
@@ -251,6 +293,27 @@ const suKienGanNhatKhiTheoDoi = (() => {
       {item.ghiChuCaiSua ? <Text style={{ fontSize: 11, color: '#6c757d', fontStyle: 'italic', marginTop: 4 }}>Ghi chú cai sữa: {item.ghiChuCaiSua}</Text> : null}
     </View>
   )}
+
+  {/* 🐖 Hao hụt theo mẹ + cộng / tách của lứa này (nhập ở tab Đang Đẻ) */}
+  {(() => {
+    const t = tomTatHaoLua(item.id);
+    if (!t) return null;
+    const mo = moHaoLua === item.id;
+    const lyDo = Object.entries(t.theoLyDo).map(([k, v]) => `${k} ${v}`).join(', ');
+    return (
+      <TouchableOpacity activeOpacity={0.7} onPress={() => setMoHaoLua(mo ? null : item.id)}
+        style={{ borderTopWidth: 0.5, borderTopColor: '#dee2e6', marginTop: 6, paddingTop: 6 }}>
+        {t.hao ? <Text style={{ fontSize: 11, color: '#c82333', fontWeight: '700' }}>Hao theo mẹ: {t.hao} con{lyDo ? ` (${lyDo})` : ''}</Text> : null}
+        {t.ghep ? <Text style={{ fontSize: 11, color: '#0b6e99', fontWeight: '700', marginTop: t.hao ? 2 : 0 }}>{t.ghep > 0 ? `Cộng thêm: +${t.ghep} con` : `Tách bớt: ${t.ghep} con`}</Text> : null}
+        <Text style={{ fontSize: 10.5, color: '#8a929a', marginTop: 2 }}>{mo ? 'Thu gọn ▴' : `Xem chi tiết ${t.chiTiet.length} lần ghi ▾`}</Text>
+        {mo && t.chiTiet.map((x, i) => (
+          <Text key={i} style={{ fontSize: 11, color: x.mau, marginTop: 3 }}>
+            {String(x.ngay || '').slice(0, 5)} · {x.chu}{x.ghiChu ? <Text style={{ color: '#6c757d' }}>{` · ${x.ghiChu}`}</Text> : null}
+          </Text>
+        ))}
+      </TouchableOpacity>
+    );
+  })()}
 </View>
 
                       </View>

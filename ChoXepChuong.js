@@ -12,6 +12,7 @@ import { View, Text, TextInput, TouchableOpacity, Modal, ScrollView, Alert, Acti
 import { formatVNDate, parseToDateObject } from './DateUtils';
 import { ghiDongMoi } from './chuongThitService';
 import { chanNeuKhongDuQuyen, duocThem } from './nguoiNhap';
+import { baoNho } from './ThongBaoNho';
 import { KHU_CHO_XEP, TEN_CHUONG_CHO_XEP, tuoiDongChuong } from './SoHeoThit';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import ChonNgay from './ChonNgay'; // 📅 chọn ngày dạng cửa sổ
@@ -91,6 +92,8 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
   const [tuoiNhap, setTuoiNhap] = useState('');
   const [ngayNhap, setNgayNhap] = useState('');
   const [noiChon, setNoiChon] = useState(null);
+  const [ghiChuThem, setGhiChuThem] = useState(''); // 📝 ghi chú người nhập (không bắt buộc)
+  const kemGhiChu = (g) => (ghiChuThem.trim() ? `${g} · Ghi chú: ${ghiChuThem.trim()}` : g);
   const [tongKg, setTongKg] = useState(''); // ⚖️ khi bán / nhập heo mua ngoài // khoa nơi lấy heo khi bán / hao hụt từ báo cáo
 
   const ds = Array.isArray(choXepTheoTuoi) ? choXepTheoTuoi : [];
@@ -102,7 +105,7 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
   // Trong Ô heo chưa sắp xếp: hiện dải xanh ngay trong cửa sổ. Chỗ khác: đợi cửa sổ đóng xong mới báo.
   const baoThanhCong = (noiDung) => {
     if (typeof onThanhCong === 'function') onThanhCong(noiDung);
-    else setTimeout(() => Alert.alert('Thành công 🎉', noiDung), 700);
+    else baoNho(noiDung, 'ok', 400); // ✅ thông báo nhỏ tự ẩn, đợi cửa sổ đóng xong
   };
 
   // Bán / Hao hụt mở từ Báo cáo theo tuần tuổi: cho chọn lấy heo từ Chờ xếp hay từ ô chuồng nào
@@ -120,6 +123,7 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
     setTuoiNhap(hanhDong === 'NHAP_HEO' && tuoiBanDau ? String(tuoiBanDau) : '');
     setNgayNhap(formatVNDate(new Date()));
     setTongKg('');
+    setGhiChuThem('');
     setNoiChon(dsNoi.length === 1 ? dsNoi[0].khoa : null);
   }, [visible, hanhDong, tuoiBanDau]);
 
@@ -145,7 +149,7 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
       try {
         const dong = await ghiDongMoi({
           userEmail, tenKhu: KHU_CHO_XEP, tenChuong: TEN_CHUONG_CHO_XEP, soCon: n, tuanTuoi: tuoi, ngayNhapChuong: ngayNhap.trim(),
-          ghiChu: `Nhập đàn ${n} con heo ${tuoi} tuần vào Ô heo chưa sắp xếp chuồng (ngày ${ngayNhap.trim()})`,
+          ghiChu: kemGhiChu(`Nhập đàn ${n} con heo ${tuoi} tuần vào Ô heo chưa sắp xếp chuồng (ngày ${ngayNhap.trim()})`),
           soBaoCam: 0, soLieuVaccine: 0, suKienHeoThit: 'NHAP_HEO', tinhBaoCao: true, ...coKg,
         });
         setDangLuu(false);
@@ -172,10 +176,10 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
         try {
           const dong = await ghiDongMoi({
             userEmail, tenKhu: noi.tenKhu, tenChuong: noi.tenChuong, soCon: -n, tuanTuoi: tuoiGhiO, ngayNhapChuong: homNayO, ...coKg,
-            ghiChu: hanhDong === 'BAN_HEO'
+            ghiChu: kemGhiChu(hanhDong === 'BAN_HEO'
               ? `[XUẤT BÁN]: Bán ${n} con heo Tuần ${noi.tuoiThat} (Xuất ngày ${homNayO})`
               : hanhDong === 'XOA_HEO' ? `[XÓA]: Xóa ${n} con heo Tuần ${noi.tuoiThat} khỏi ô (ngày ${homNayO})`
-              : `[HAO HỤT]: Hao Hụt ${n} con heo Tuần ${noi.tuoiThat} (Ghi sổ ngày ${homNayO})`,
+              : `[HAO HỤT]: Hao Hụt ${n} con heo Tuần ${noi.tuoiThat} (Ghi sổ ngày ${homNayO})`),
             soBaoCam: 0, soLieuVaccine: 0, suKienHeoThit: hanhDong, tinhBaoCao: true,
           });
           setDangLuu(false);
@@ -202,15 +206,15 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
     const dongGhi = hanhDong === 'XEP'
       ? {
           tenKhu: chuongChon.tenKhu, tenChuong: chuongChon.tenChuong, soCon: n,
-          ghiChu: `📦 Nhận ${n} con ${tuoi} tuần từ Ô heo chưa sắp xếp chuồng`,
+          ghiChu: kemGhiChu(`📦 Nhận ${n} con ${tuoi} tuần từ Ô heo chưa sắp xếp chuồng`),
           suKienHeoThit: 'NHAP_HEO', nguon: 'CHO_XEP',
         }
       : {
           tenKhu: KHU_CHO_XEP, tenChuong: TEN_CHUONG_CHO_XEP, soCon: -n,
-          ghiChu: hanhDong === 'BAN_HEO'
+          ghiChu: kemGhiChu(hanhDong === 'BAN_HEO'
             ? `[XUẤT BÁN]: Bán ${n} con heo Tuần ${tuoi} từ Ô heo chưa sắp xếp chuồng (ngày ${homNay})`
             : hanhDong === 'XOA_HEO' ? `[XÓA]: Xóa ${n} con heo Tuần ${tuoi} khỏi Ô heo chưa sắp xếp chuồng (ngày ${homNay})`
-            : `[HAO HỤT]: Hao hụt ${n} con heo Tuần ${tuoi} ở Ô heo chưa sắp xếp chuồng (ngày ${homNay})`,
+            : `[HAO HỤT]: Hao hụt ${n} con heo Tuần ${tuoi} ở Ô heo chưa sắp xếp chuồng (ngày ${homNay})`),
           suKienHeoThit: hanhDong, tinhBaoCao: true,
         };
 
@@ -232,7 +236,7 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
   };
 
   const khung = (
-          <View style={[{ backgroundColor: '#ffffff', borderRadius: 14, padding: 16 }, nhung ? { flexShrink: 1 } : { maxHeight: '88%' }]}>
+          <View style={[{ backgroundColor: '#ffffff', borderRadius: 14, padding: 16 }, { flexShrink: 1 }]}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: MAU_HD[hanhDong], marginBottom: 2 }}>{TEN_HD[hanhDong]}</Text>
             <Text style={{ fontSize: 11.5, color: '#8a929a', marginBottom: 12 }}>
               {hanhDong === 'NHAP_HEO' ? 'Heo mua / nhập từ ngoài trại, sẽ cộng vào báo cáo theo tuần tuổi.'
@@ -241,7 +245,7 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
                 : laChonNoi ? `Heo ${tuoiBanDau} tuần — lấy từ đâu? Sẽ trừ vào báo cáo theo tuần tuổi.` : 'Sẽ trừ vào báo cáo theo tuần tuổi.'}
             </Text>
 
-            <ScrollView keyboardShouldPersistTaps="handled">
+            <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="none">
               <ChonNgay value={ngayNhap} onChange={setNgayNhap} mau={MAU_HD[hanhDong]} nhan={hanhDong === 'NHAP_HEO' ? 'Ngày nhập' : hanhDong === 'XEP' ? 'Ngày luân chuyển' : hanhDong === 'BAN_HEO' ? 'Ngày bán' : 'Ngày'} />
               {hanhDong === 'NHAP_HEO' && (
                 <>
@@ -275,6 +279,15 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
                 {ds.map((nhom) => <OTuanChoXep key={`m_${nhom.tuoi}`} nhom={nhom} chon={tuoiChon === nhom.tuoi} onPress={() => chonNhom(nhom)} />)}
               </View>}
 
+              {/* Tuần đã chọn (Bán / Hao hụt từ báo cáo): hiện như ô nhập bị làm mờ, không sửa được ở đây */}
+              {laChonNoi && (
+                <>
+                  <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 4 }}>Tuần tuổi:</Text>
+                  <View style={{ height: 44, borderWidth: 1.5, borderColor: '#e9ecef', borderRadius: 10, backgroundColor: '#f1f3f5', alignItems: 'center', justifyContent: 'center', marginBottom: 12, opacity: 0.7 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#6c757d' }}>{noi && noi.tuoiThat !== tuoiBanDau ? noi.tuoiThat : tuoiBanDau} tuần</Text>
+                  </View>
+                </>
+              )}
               <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 4 }}>Số con:</Text>
               <TextInput value={soCon} onChangeText={(t) => setSoCon(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="0"
                 style={{ height: 44, borderWidth: 1.5, borderColor: '#ced4da', borderRadius: 10, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#111111', marginBottom: 12 }} />
@@ -306,6 +319,13 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
                   ))}
                 </>
               )}
+
+              {/* 📝 Ghi chú (nếu có) */}
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 4, marginTop: 4 }}>Ghi chú (nếu có):</Text>
+              <TextInput value={ghiChuThem} onChangeText={setGhiChuThem} multiline
+                placeholder={hanhDong === 'BAN_HEO' ? 'VD: bán cho thương lái A, giá...' : hanhDong === 'HAO_HUT' ? 'VD: tiêu chảy, viêm phổi...' : hanhDong === 'NHAP_HEO' ? 'VD: mua từ trại B...' : 'Ghi chú thêm...'}
+                placeholderTextColor="#adb5bd"
+                style={{ minHeight: 42, borderWidth: 1, borderColor: '#dee2e6', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13.5, color: '#111111', textAlignVertical: 'top', marginBottom: 4 }} />
             </ScrollView>
 
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
@@ -325,9 +345,11 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
   if (nhung) return khung;
   return (
       <Modal visible={!!visible} transparent animationType="fade" onRequestClose={() => setMoModal(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }}>
+        {/* ⌨️ Khung neo phía trên (không canh giữa) -> bật / tắt bàn phím khung không nhảy;
+            bàn phím che phần dưới thì khung cuộn bên trong tự chừa chỗ để vuốt tới ô ghi chú */}
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 18, paddingTop: Platform.OS === 'ios' ? 60 : 30, paddingBottom: 18 }}>
           {khung}
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
   );
 }
@@ -348,6 +370,8 @@ export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTu
   const [hanhDong, setHanhDong] = useState(null); // thao tác đang mở (cửa sổ ô tạm ẩn, đóng thao tác thì quay lại)
   const [dongMo, setDongMo] = useState(null);
   const [tuanChon, setTuanChon] = useState(null);
+  const [soHienLS, setSoHienLS] = useState(5); // 📜 lịch sử: hiện 5 dòng mới nhất, bấm Xem thêm để hiện tiếp
+  useEffect(() => { if (visible) setSoHienLS(5); }, [visible]);
   const [thongBao, setThongBao] = useState(''); // ✅ dải xanh "đã lưu" trong cửa sổ, tự tắt sau vài giây
   useEffect(() => { if (!thongBao) return undefined; const h = setTimeout(() => setThongBao(''), 3500); return () => clearTimeout(h); }, [thongBao]); // 📍 ô tuần đang chọn: các nút Bán / Hao hụt / Luân chuyển / Xóa tự chọn sẵn tuần này
 
@@ -396,7 +420,8 @@ export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTu
     <>
       <Modal visible={hien} transparent animationType="none" statusBarTranslucent onShow={chayMo} onRequestClose={() => (hanhDong ? doiNoiDung(null) : dong())}>
         <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', opacity: animMo }} />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', padding: 14 }}>
+        {/* ⌨️ Đang mở form (có ô nhập): neo khung phía trên để bật / tắt bàn phím không nhảy; khung cuộn bên trong tự chừa chỗ bàn phím */}
+        <View style={{ flex: 1, justifyContent: hanhDong ? 'flex-start' : 'center', padding: 14, paddingTop: hanhDong ? (Platform.OS === 'ios' ? 60 : 36) : 14 }}>
         <Animated.View style={{ maxHeight: '92%', opacity: animMo, transform: [{ scale: animMo.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }, { translateY: animMo.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
         <Animated.View style={{ flexShrink: 1, opacity: animDoi, transform: [{ translateY: animDoi.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
         {hanhDong ? (
@@ -448,7 +473,7 @@ export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTu
 
               <Text style={{ fontSize: 12, fontWeight: '900', color: '#1a1f23', marginBottom: 4 }}>Lịch sử</Text>
               {lichSu.length === 0 && <Text style={{ fontSize: 12, color: '#8a929a', paddingVertical: 14, textAlign: 'center' }}>Chưa có lần nhập / bán / luân chuyển nào.</Text>}
-              {lichSu.slice(0, 60).map((d, idx) => {
+              {lichSu.slice(0, soHienLS).map((d, idx) => {
                 const m = moTa(d);
                 const ngay = String(d.ngayNhapChuong || '');
                 const thang = ngay.split('/').slice(1).join('/');
@@ -480,6 +505,23 @@ export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTu
                   </View>
                 );
               })}
+              {/* Xem thêm / Thu gọn lịch sử */}
+              {lichSu.length > 5 && (
+                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+                  {soHienLS < lichSu.length && (
+                    <TouchableOpacity activeOpacity={0.7} onPress={() => setSoHienLS((n) => n + 10)}
+                      style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: '#ffcc80', backgroundColor: '#fffaf0' }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#b26a00' }}>Xem thêm ({lichSu.length - soHienLS}) ▾</Text>
+                    </TouchableOpacity>
+                  )}
+                  {soHienLS > 5 && (
+                    <TouchableOpacity activeOpacity={0.7} onPress={() => setSoHienLS(5)}
+                      style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: '#dee2e6', backgroundColor: '#ffffff' }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#6c757d' }}>Thu gọn ▴</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
 
               <TouchableOpacity activeOpacity={0.7} onPress={dong}
                 style={{ marginTop: 12, paddingVertical: 11, borderRadius: 8, alignItems: 'center', backgroundColor: '#f1f3f5' }}>
@@ -490,7 +532,7 @@ export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTu
         )}
         </Animated.View>
         </Animated.View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </>
   );

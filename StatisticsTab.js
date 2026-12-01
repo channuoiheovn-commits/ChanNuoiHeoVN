@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Modal, Animated, Easing, Platform } from 'react-native';
 import ThongKeSinhSan from './ThongKeSinhSan'; // 🐖 Chỉ số sinh sản theo kỳ
+import KhoiDuKienCam from './DuKienCam'; // 🌾 Dự kiến cám theo định mức của trại
 
 const StatisticsTab = ({
   currentTab, styles, parseToDateObject,
@@ -874,31 +875,8 @@ const [tieuDeLuaChon, setTieuDeLuaChon] = React.useState('');
           </Modal>
 
  
-        {/* 🌾 KHỐI 4: DỰ KIẾN TIÊU THỤ CÁM TRONG THÁNG (ĐÃ VÁ ĐỌC TRỰC TIẾP TỪ KHAY ĐÀN HEO THỊT) */}
-        {(() => {
-          const laySoCamAnToan = (val) => (!val || isNaN(val.toString().trim()) || val.toString().trim() === "") ? 0 : Number(val.toString().trim());
-          const khoHeoThitTmp = dataHeoThit || {};
-          global.camHeoThitAnToan = laySoCamAnToan(khoHeoThitTmp.camHeoThit);
-          global.camHeoNaiAnToan = laySoCamAnToan(khoHeoThitTmp.camHeoNai);
-          global.tongCamToanTraiThangNay = global.camHeoThitAnToan + global.camHeoNaiAnToan;
-          return null;
-        })()}
-
-        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#0056b3', marginBottom: 8, letterSpacing: 0.5 }}>🌾 DỰ KIẾN TIÊU THỤ CÁM THÁNG NÀY ( Đang Sửa và sẽ chuyển qua mục khác )</Text>
-        <View style={{ backgroundColor: '#f8f9fa', borderRadius: 10, padding: 12, marginBottom: 20, borderWidth: 1, borderColor: '#e9ecef' }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: '#dee2e6' }}>
-            <Text style={{ fontSize: 13, color: '#495057', fontWeight: '500' }}>Dự kiến cám Heo Thịt</Text>
-            <Text style={{ fontSize: 14, color: '#111111', fontWeight: 'bold' }}>{global.camHeoThitAnToan} Kg</Text>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: '#dee2e6' }}>
-            <Text style={{ fontSize: 13, color: '#495057', fontWeight: '500' }}>Dự kiến cám Heo Nái</Text>
-            <Text style={{ fontSize: 14, color: '#111111', fontWeight: 'bold' }}>{global.camHeoNaiAnToan} Kg</Text>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, marginTop: 4, backgroundColor: '#e7f1ff', paddingHorizontal: 8, borderRadius: 6 }}>
-            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#0056b3' }}>Tổng Dự Kiến Cám</Text>
-            <Text style={{ color: '#0056b3', fontSize: 16, fontWeight: 'bold' }}>{global.tongCamToanTraiThangNay} Kg</Text>
-          </View>
-        </View>
+        {/* 🌾 KHỐI 4: DỰ KIẾN TIÊU THỤ CÁM (tính trong app theo định mức riêng của trại) */}
+        <KhoiDuKienCam danhSachLichSu={danhSachLichSu} danhSachMaTai={danhSachMaTai} dataHeoThit={dataHeoThit} />
 
       </View>
     </ScrollView>

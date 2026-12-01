@@ -92,9 +92,7 @@ const SowRegistryTab = ({
 
   return (
     <View style={{ flex: 1, paddingBottom: 80, width: '100%' }}>
-      <View style={{ paddingHorizontal: 15, marginTop: 12, marginBottom: 5 }}>
-        <TextInput style={[styles.inputStandard, { marginBottom: 0, borderRadius: 20, paddingHorizontal: 15, height: 42, backgroundColor: '#f2f2f2', borderWidth: 0, color: '#111111', fontSize: 14 }]} placeholder="🔍 Nhập Mã Tai để tìm kiếm..." placeholderTextColor="#888888" value={searchTxtTab2} onChangeText={setSearchTxtTab2} autoCapitalize="characters" />
-      </View>
+      {/* Ô tìm mã tai đã chuyển lên thanh cam trên đầu (App.js) */}
 
       <FlatList
         data={(global.danhSachCapNhatTrangThai || [])
