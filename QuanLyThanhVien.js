@@ -234,6 +234,12 @@ export function ManHinhQuanLyThanhVien({ visible, onClose, maTrai, emailChuTrai 
           </TouchableOpacity>
         </View>
 
+        {/* 📧 Email chủ trại: thành viên đăng nhập bằng email này + mã thành viên + PIN */}
+        <View style={{ marginHorizontal: 16, marginTop: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#fff8f3', borderWidth: 1, borderColor: '#ffd3b6' }}>
+          <Text style={{ fontSize: 11.5, color: '#8a6d5a' }}>Email chủ trại (thành viên dùng email này để đăng nhập)</Text>
+          <Text selectable style={{ fontSize: 15, fontWeight: '900', color: '#c2410c', marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{emailChuTrai || '—'}</Text>
+        </View>
+
         <FlatList
           data={danhSach}
           keyExtractor={(tv) => tv.ma}

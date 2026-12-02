@@ -316,7 +316,7 @@ function OSo({ giaTri, onDoi, rong = 70, coThe }) {
       onChangeText={onDoi}
       editable={coThe}
       keyboardType="decimal-pad"
-      style={{ width: rong, height: 36, borderWidth: 1, borderColor: coThe ? '#ffd3b6' : '#e9ecef', borderRadius: 6, textAlign: 'center', fontSize: 14, color: '#111111', backgroundColor: coThe ? '#ffffff' : '#f8f9fa' }}
+      style={{ width: Math.round(rong * Math.max(1, typeof global.__pigvnHeSoChu === 'function' ? global.__pigvnHeSoChu() : 1)), height: 36, paddingVertical: 0, borderWidth: 1, borderColor: coThe ? '#ffd3b6' : '#e9ecef', borderRadius: 6, textAlign: 'center', fontSize: 14, color: '#111111', backgroundColor: coThe ? '#ffffff' : '#f8f9fa' }}
     />
   );
 }

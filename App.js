@@ -48,6 +48,7 @@ import CongPhienBan from './CongPhienBan';
 import { ManHinhDangKy, ManHinhXacMinhEmail, damBaoCoTrai } from './ManHinhDangKy';
 import { tinhBaoCaoHeo, datNguonBaoCao, thuDoiChoXep, chuTuanAm } from './SoHeoThit'; // 🐷 Số heo thịt theo tuần tuổi tính ngay trên app
 import { datPhienGhi, dauTao, dauSua, boDauTao, chanNeuKhongDuQuyen } from './nguoiNhap'; // ✍️ Dấu ai nhập / ai sửa
+import { MaterialCommunityIcons } from '@expo/vector-icons'; // biểu tượng nút trên đầu tab Nhập liệu
 import { ManHinhQuanLyThanhVien, dangNhapThanhVien, layPhienDangNhap, theoDoiTaiKhoanThanhVien, TEN_VAI_TRO, KHOA_GHI_NHO } from './QuanLyThanhVien'; // 👥 Thành viên trại // 📝 Đăng ký trại mới + xác minh email // 🔐 BƯỚC 0: Chặn bản app quá cũ, yêu cầu cập nhật
 import { FarmProvider, useSow, useTask, useMeat } from './FarmContext'; // 🎯 ĐẤU NỐI 3 KÊNH SÓNG PHÂN RÃ CHUYÊN BIỆT
 
@@ -3238,90 +3239,56 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
                {/* ======================================================== */}
         {/* 🚀 THIẾT KẾ ĐỒNG BỘ CAO CẤP: ÉP HAI DÒNG CHỮ PHỤ THẲNG HÀNG NGANG 100% */}
         {/* ======================================================== */}
-        <View style={{ marginBottom: 12, width: '100%', paddingHorizontal: 2 }}>
+        <View style={{ marginBottom: 2, width: '100%', paddingHorizontal: 2 }}>
           
-          {/* TẦNG 1: HÀNG NGANG ĐỈNH ĐẦU - BÊN TRÁI HIỆN EMAIL, BÊN PHẢI HIỆN NÚT ĐĂNG XUẤT */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 6 }}>
-            
-            {/* LỀ TRÁI: Danh tính Email tài khoản nái */}
-            <Text style={{ fontSize: 13, color: '#333333', flex: 1, paddingRight: 10 }} numberOfLines={1}>
-              👤 <Text style={{ fontWeight: 'bold' }}>
+          {/* 1 HÀNG: bên trái PigVN + tài khoản; bên phải 4 nút biểu tượng: Thông báo - Cài đặt - Thành viên - Đăng xuất */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={{ fontSize: 15, fontWeight: '900', color: '#e65100', letterSpacing: 0.3 }}>PigVN</Text>
+              <Text style={{ fontSize: 12, color: '#555555', marginTop: 1 }} numberOfLines={1}>
                 {phienDangNhap && phienDangNhap.maThanhVien
                   ? `${phienDangNhap.maThanhVien} · ${TEN_VAI_TRO[phienDangNhap.vaiTro] || ''}`
                   : userEmail}
               </Text>
-            </Text>
+            </View>
 
-           {/* LỀ PHẢI BANNER: NÚT CHUÔNG ĐỌC THÔNG BÁO TỪ FIRESTORE CHUNG + NÚT ĐĂNG XUẤT */}
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-  
- 
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {/* 🔔 Thông báo */}
+              <TouchableOpacity activeOpacity={0.6} onPress={() => setIsPopupThongBaoVisible(true)} style={styles.nutIconDau} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}>
+                <MaterialCommunityIcons name="bell-outline" size={20} color="#495057" />
+                {(tinNhanHeThongFirebase && tinNhanHeThongFirebase.trangThai === "Mới") ? (
+                  <View style={{ position: 'absolute', top: 5, right: 6, width: 9, height: 9, borderRadius: 5, backgroundColor: '#dc3545', borderWidth: 1.5, borderColor: '#ffffff' }} />
+                ) : null}
+              </TouchableOpacity>
 
-  {/* 👥 NÚT QUẢN LÝ THÀNH VIÊN - CHỈ CHỦ TRẠI THẤY */}
-  {phienDangNhap && phienDangNhap.vaiTro === 'CHU_TRAI' && (
-    <TouchableOpacity
-      activeOpacity={0.6} onPress={() => setHienQuanLyThanhVien(true)}
-      style={{ backgroundColor: '#fff0e6', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 15, borderWidth: 0.5, borderColor: '#ffd3b6' }}
-    >
-      <Text style={{ color: '#e65100', fontSize: 10.5, fontWeight: 'bold' }}>Thành viên 👥</Text>
-    </TouchableOpacity>
-  )}
-  {phienDangNhap && phienDangNhap.vaiTro === 'CHU_TRAI' && (
-    <ManHinhQuanLyThanhVien
-      visible={hienQuanLyThanhVien}
-      onClose={() => setHienQuanLyThanhVien(false)}
-      maTrai={phienDangNhap.maTrai}
-      emailChuTrai={phienDangNhap.emailChuTrai}
-    />
-  )}
+              {/* ⚙️ Cài đặt (cỡ chữ...) - ai cũng thấy */}
+              <TouchableOpacity activeOpacity={0.6} onPress={() => setHienCaiDat(true)} style={styles.nutIconDau} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}>
+                <MaterialCommunityIcons name="cog-outline" size={20} color="#495057" />
+              </TouchableOpacity>
 
-  {/* NÚT ĐĂNG XUẤT NGUYÊN BẢN CỦA APP */}
-  <TouchableOpacity 
-    activeOpacity={0.6} onPress={handleLogOut} 
-    style={{ backgroundColor: '#fff0e6', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 15, borderWidth: 0.5, borderColor: '#ffd3b6' }}
-  >
-    <Text style={{ color: '#e65100', fontSize: 10.5, fontWeight: 'bold' }}>Đăng xuất 🚪</Text>
-  </TouchableOpacity>
-  
-</View>
+              {/* 👥 Thành viên - chỉ chủ trại thấy */}
+              {phienDangNhap && phienDangNhap.vaiTro === 'CHU_TRAI' && (
+                <TouchableOpacity activeOpacity={0.6} onPress={() => setHienQuanLyThanhVien(true)} style={styles.nutIconDau} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}>
+                  <MaterialCommunityIcons name="account-group-outline" size={21} color="#495057" />
+                </TouchableOpacity>
+              )}
+              {phienDangNhap && phienDangNhap.vaiTro === 'CHU_TRAI' && (
+                <ManHinhQuanLyThanhVien
+                  visible={hienQuanLyThanhVien}
+                  onClose={() => setHienQuanLyThanhVien(false)}
+                  maTrai={phienDangNhap.maTrai}
+                  emailChuTrai={phienDangNhap.emailChuTrai || userEmail}
+                />
+              )}
 
+              {/* 🚪 Đăng xuất: hỏi lại vì chỉ là biểu tượng, dễ bấm nhầm */}
+              <TouchableOpacity activeOpacity={0.6} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                onPress={() => Alert.alert('Đăng xuất?', 'Bạn muốn đăng xuất khỏi tài khoản này?', [{ text: 'Hủy', style: 'cancel' }, { text: 'Đăng xuất', style: 'destructive', onPress: handleLogOut }])}
+                style={[styles.nutIconDau, { backgroundColor: '#fff0e6', borderColor: '#ffd3b6' }]}>
+                <MaterialCommunityIcons name="logout" size={19} color="#e65100" />
+              </TouchableOpacity>
+            </View>
           </View>
-
-<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-
-  {/* LỀ TRÁI: Cụm nút chuông + nút cập nhật nhỏ */}
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-    
-    <TouchableOpacity 
-      activeOpacity={0.6}
-      onPress={() => setIsPopupThongBaoVisible(true)}
-      style={{
-        backgroundColor: '#f0f3f4', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 15,
-        flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 0.5, borderColor: '#bdc3c7'
-      }}
-    >
-      <Text style={{ fontSize: 12 }}>🔔</Text>
-      <View style={{ backgroundColor: (tinNhanHeThongFirebase && tinNhanHeThongFirebase.trangThai === "Mới") ? '#dc3545' : '#7f8c8d', paddingHorizontal: 4, paddingVertical: 0.5, borderRadius: 10 }}>
-        <Text style={{ color: '#ffffff', fontSize: 8.5, fontWeight: '900' }}>
-          {(tinNhanHeThongFirebase && tinNhanHeThongFirebase.trangThai === "Mới") ? "1" : "0"}
-        </Text>
-      </View>
-    </TouchableOpacity>
-
-    {/* Tên app (thay nút 🔄 cũ) */}
-    <Text style={{ fontSize: 13, fontWeight: '900', color: '#e65100', letterSpacing: 0.3 }}>PigVN</Text>
-
-  </View>
-
-  {/* LỀ PHẢI: ⚙️ Nút cài đặt (cỡ chữ...) - ai cũng thấy */}
-  <TouchableOpacity
-    activeOpacity={0.6} onPress={() => setHienCaiDat(true)}
-    style={{ backgroundColor: '#f0f3f4', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 15, borderWidth: 0.5, borderColor: '#bdc3c7' }}
-  >
-    <Text style={{ color: '#495057', fontSize: 10.5, fontWeight: 'bold' }}>⚙️ Cài đặt</Text>
-  </TouchableOpacity>
-
-</View>
         </View>
 
 
@@ -4056,6 +4023,7 @@ export default function App() {
 // 🎨 HỆ THỐNG ĐỊNH DẠNG STYLE SHEET TỔNG HỢP CHO TOÀN FILE
 // ========================================================
 const styles = StyleSheet.create({
+  nutIconDau: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f0f3f4', borderWidth: 0.5, borderColor: '#dfe3e6' },
   mainWrapper: { flex: 1, backgroundColor: '#ffffff', paddingTop: Platform.OS === 'ios' ? 50 : 35 },
   loginContainer: { flex: 1, justifyContent: 'center', padding: 30, backgroundColor: '#ffffff' },
   loginEmoji: { fontSize: 50, textAlign: 'center', marginBottom: 10 },
