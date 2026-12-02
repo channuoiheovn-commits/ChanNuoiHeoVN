@@ -1,5 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
+
+// 🆕 Khối "Mã tai vừa thêm hôm nay": mặc định thu gọn 1 dòng, bấm vào mới xem chi tiết
+const KhoiMaTaiHomNay = ({ so, cacMa, children }) => {
+  const [mo, setMo] = useState(false);
+  const xemTruoc = cacMa.slice(0, 4).join(', ') + (cacMa.length > 4 ? '…' : '');
+  return (
+    <View style={{ paddingHorizontal: 15, marginTop: 5, marginBottom: 5 }}>
+      <TouchableOpacity activeOpacity={0.7} onPress={() => setMo(!mo)}
+        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: '#fffdf6', borderWidth: 1, borderColor: '#fbc48c' }}>
+        <Text style={{ fontSize: 12.5, color: '#e65100', fontWeight: 'bold' }}>🆕 Mã tai vừa thêm hôm nay ({so})</Text>
+        {!mo ? <Text style={{ flex: 1, fontSize: 12, color: '#007bff', fontWeight: '700', marginLeft: 6 }} numberOfLines={1}>{xemTruoc}</Text> : <View style={{ flex: 1 }} />}
+        <Text style={{ fontSize: 12, color: '#e65100', fontWeight: '800', marginLeft: 6 }}>{mo ? 'Ẩn ▲' : 'Xem ▼'}</Text>
+      </TouchableOpacity>
+      {mo ? children : null}
+    </View>
+  );
+};
 import { View, Text, TextInput, FlatList, TouchableOpacity, ScrollView, Alert, Keyboard } from 'react-native';
+import ThemNhieuMaTai from './ThemNhieuMaTai'; // ➕ tạo nhiều mã tai chạy theo số
 import { tinhDanhGiaNai } from './DanhGiaNai'; // ⭐ điểm A/B/C/D cạnh số lứa
 import { NhanNguoiNhap, NhanChiXem, duocThem, duocSuaXoa, chanNeuKhongDuQuyen } from './nguoiNhap'; // 🔐 quyền + ✍️ người nhập
 
@@ -51,7 +69,7 @@ const SowRegistryTab = ({
   currentTab, styles, parseToDateObject, formatStringtoVN, formatVNDate, WEB_APP_URL, userEmail,
   searchTxtTab2, setSearchTxtTab2, nhomNaiTab2, setNhomNaiTab2, danhSachLichSu, danhSachMaTai, setDanhSachMaTai, danhSachLuaHeo,
   mtMaTai, setMtMaTai, mtGiong, setMtGiong, mtLua, setMtLua,idsMoiTaoGanDay,
-  setIsQuickAddModalVisible, setSelectedHeoDetail, setIsDetailModalVisible, setLoadingLichSuDe, setMangLichSuDeCuaTai, handleSaveMaTai, handleMtEditClick, setDongBoStatus, guiYeuCauMang, goiYMaTaiLoc, setGoiYMaTaiLoc, handleXemChiTietHeo
+  setIsQuickAddModalVisible, setSelectedHeoDetail, setIsDetailModalVisible, setLoadingLichSuDe, setMangLichSuDeCuaTai, handleSaveMaTai, handleMtEditClick, setDongBoStatus, guiYeuCauMang, goiYMaTaiLoc, setGoiYMaTaiLoc, handleXemChiTietHeo, handleSaveNhieuMaTai
 }) => {
   if (currentTab !== 'ma_tai') return null;
 
@@ -289,6 +307,9 @@ const SowRegistryTab = ({
                   <TouchableOpacity onPress={handleSaveMaTai} activeOpacity={0.5} style={{ backgroundColor: '#e65100', paddingVertical: 9, borderRadius: 6, alignItems: 'center', marginTop: 10 }}>
                     <Text style={{ color: '#ffffff', fontWeight: 'bold', fontSize: 14 }}>THÊM MÃ TAI MỚI VÀO SỔ</Text>
                   </TouchableOpacity>
+                  {typeof handleSaveNhieuMaTai === 'function' && (
+                    <ThemNhieuMaTai danhSachMaTai={danhSachMaTai} danhSachLuaHeo={danhSachLuaHeo} onLuu={handleSaveNhieuMaTai} />
+                  )}
                   </>) : <NhanChiXem style={{ marginTop: 4, marginBottom: 0 }} />}
                 </View>
 
@@ -297,10 +318,7 @@ const SowRegistryTab = ({
     .filter(i => i && i.maTai && i.actionType !== 'mt_delete' && i.syncStatus !== 'delete' && laTaoHomNay(i))
     .sort((a, b) => msTaoMaTai(b) - msTaoMaTai(a));
   if (maTaiHomNay.length === 0) return null;
-  return (                  <View style={{ paddingHorizontal: 15, marginTop: 5, marginBottom: 5 }}>
-                    <Text style={{ fontSize: 12, color: '#e65100', fontWeight: 'bold', marginBottom: 4 }}>
-                      🆕 Mã tai vừa thêm hôm nay ({maTaiHomNay.length})
-                    </Text>
+  return (                  <KhoiMaTaiHomNay so={maTaiHomNay.length} cacMa={maTaiHomNay.map((x) => x.maTai)}>
 {maTaiHomNay.map((naiVuaThem, idx) => (                      <View key={`vuanhap_${naiVuaThem.id || idx}`} style={[{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fffdf6', borderColor: '#fbc48c', opacity: naiVuaThem.syncStatus === "waiting" ? 0.45 : 1 }, styles.historyCard, { marginHorizontal: 0, marginTop: 4, padding: 10 }]}>
                         <View style={{ flex: 1 }}>
                           {naiVuaThem.syncStatus === "waiting" && <Text style={{ fontSize: 10, color: '#e65100', fontStyle: 'italic', marginBottom: 4 }}>Đang xử lý dữ liệu...</Text>}
@@ -316,7 +334,7 @@ const SowRegistryTab = ({
                         </View>
                       </View>
                     ))}
-                  </View>
+                  </KhoiMaTaiHomNay>
   );
 })()}
               </View>

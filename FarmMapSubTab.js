@@ -165,9 +165,6 @@ const FarmMapSubTab = ({
   const [boLocNhatKy, setBoLocNhatKy] = useState(BO_LOC_MAC_DINH); // 📅 Mặc định: tháng hiện tại
 const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
   const [xoaToanBo, setXoaToanBo] = useState(false); // ☑️ Xóa Heo: xóa toàn bộ heo còn trong ô 1 lần
-  const [moXoaHet, setMoXoaHet] = useState(false);   // 🗑 xóa toàn bộ dữ liệu heo thịt (làm lại từ đầu)
-  const [chuXoaHet, setChuXoaHet] = useState('');
-  const [dangXoaHet, setDangXoaHet] = useState(false);
   const [soDongNhatKyHeo, setSoDongNhatKyHeo] = useState(15); // 📜 nhật ký số heo: hiện 15 dòng, bấm "Xem thêm" để xem tiếp
   // Đổi bộ lọc / loại thì quay về 15 dòng đầu
   useEffect(() => { setSoDongNhatKyHeo(15); setSoDongNhatKyCam(15); }, [boLocNhatKy, locLoaiNhatKy, tabNhatKyToanTrai]);
@@ -2290,55 +2287,6 @@ if (tuoiGhiSo < 1) {
                     </TouchableOpacity>
                   )}
 
-                  {/* 🗑 XÓA TOÀN BỘ DỮ LIỆU HEO THỊT: chỉ chủ trại, xác nhận 2 lần (gõ XOA) */}
-                  {laChuTrai() && (Array.isArray(danhSachChuongThit) ? danhSachChuongThit.length : 0) > 0 && (
-                    <TouchableOpacity activeOpacity={0.6}
-                      onPress={() => Alert.alert(
-                        'Xóa toàn bộ dữ liệu heo thịt?',
-                        'Toàn bộ nhật ký của TẤT CẢ ô chuồng và Ô heo chưa sắp xếp chuồng (nhập, bán, hao hụt, luân chuyển, cám, thuốc) sẽ bị xóa vĩnh viễn, không lấy lại được.\n\nDữ liệu nái, đẻ, cai sữa vẫn giữ nguyên.',
-                        [{ text: 'Hủy', style: 'cancel' }, { text: 'Tiếp tục', style: 'destructive', onPress: () => { setChuXoaHet(''); setMoXoaHet(true); } }]
-                      )}
-                      style={{ alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12, marginTop: 14 }}>
-                      <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#c82333' }}>🗑 Xóa toàn bộ dữ liệu heo thịt</Text>
-                    </TouchableOpacity>
-                  )}
-                  <Modal visible={moXoaHet} transparent animationType="fade" onRequestClose={() => { if (!dangXoaHet) setMoXoaHet(false); }}>
-                    <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 20, paddingTop: Platform.OS === 'ios' ? 90 : 60 }}>
-                      <View style={{ backgroundColor: '#ffffff', borderRadius: 14, padding: 18 }}>
-                        <Text style={{ fontSize: 16, fontWeight: '900', color: '#c82333' }}>Xác nhận lần cuối</Text>
-                        <Text style={{ fontSize: 13, color: '#495057', marginTop: 8, lineHeight: 19 }}>
-                          Sẽ xóa {(Array.isArray(danhSachChuongThit) ? danhSachChuongThit.length : 0)} dòng nhật ký heo thịt. Gõ chữ <Text style={{ fontWeight: '900', color: '#c82333' }}>XOA</Text> vào ô bên dưới để xóa.
-                        </Text>
-                        <TextInput value={chuXoaHet} onChangeText={setChuXoaHet} autoCapitalize="characters" autoCorrect={false} placeholder="XOA" placeholderTextColor="#ced4da"
-                          style={{ height: 46, borderWidth: 1.5, borderColor: '#f5c6cb', borderRadius: 10, textAlign: 'center', fontSize: 18, fontWeight: '900', color: '#c82333', marginTop: 12 }} />
-                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-                          <TouchableOpacity disabled={dangXoaHet} onPress={() => setMoXoaHet(false)}
-                            style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: '#f1f3f5', alignItems: 'center' }}>
-                            <Text style={{ fontWeight: 'bold', color: '#495057' }}>Hủy</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity disabled={dangXoaHet || chuXoaHet.trim().toUpperCase() !== 'XOA'}
-                            onPress={() => {
-                              const cacId = (Array.isArray(danhSachChuongThit) ? danhSachChuongThit : []).map((d) => d && d.id).filter(Boolean);
-                              // Đóng cửa sổ NGAY rồi mới xóa: danh sách trống đi lúc cửa sổ còn mở làm iPhone kẹt màn hình
-                              setMoXoaHet(false); setChuXoaHet('');
-                              if (typeof setDongBoStatus === 'function') setDongBoStatus('⏳ Đang xóa dữ liệu heo thịt...');
-                              setTimeout(async () => {
-                                try {
-                                  await xoaNhieuDong(cacId);
-                                  if (typeof setDongBoStatus === 'function') setDongBoStatus('✅ Đã xóa');
-                                  baoNho(`Đã xóa toàn bộ ${cacId.length} dòng dữ liệu heo thịt`);
-                                } catch (e) {
-                                  Alert.alert('Lỗi', 'Chưa xóa hết được, vui lòng kiểm tra mạng và thử lại.');
-                                }
-                              }, 450);
-                            }}
-                            style={{ flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center', backgroundColor: chuXoaHet.trim().toUpperCase() === 'XOA' ? '#c82333' : '#f1aeb5' }}>
-                            <Text style={{ fontWeight: 'bold', color: '#ffffff' }}>{dangXoaHet ? 'Đang xóa...' : 'XÓA TẤT CẢ'}</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    </View>
-                  </Modal>
                 </View>
               );
             })()}

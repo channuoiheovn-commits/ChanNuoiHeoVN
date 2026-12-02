@@ -1,5 +1,5 @@
-import { xoaViecCuaLuaDe, useViecChuongDe } from './ViecChuongDe';
-import { KhayThongBaoNho } from './ThongBaoNho';
+import { xoaViecCuaLuaDe, useViecChuongDe, maDoc as maDocViecDe } from './ViecChuongDe';
+import { KhayThongBaoNho, baoNho } from './ThongBaoNho';
 import { ManHinhCaiDat, docCoChu, luuCoChu } from './CaiDatApp'; // ⚙️ cài đặt cỡ chữ // ✅ thông báo nhỏ tự ẩn (thay Alert "Thành công")
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View, TextInput, Button, Alert, TouchableOpacity, FlatList, KeyboardAvoidingView, Platform, Modal, ActivityIndicator, ScrollView, SafeAreaView,
@@ -18,7 +18,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Image } from 'react-native';
 
 import { auth } from './FirebaseConfig';
-import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 // 🛰️ ĐẤU NỐI THÔNG MẠCH FIRESTORE EXPO (DÁN ĐỈNH FILE APP.JS)
 import { db } from './FirebaseConfig'; // Trỏ đúng đường dẫn đến file firebase.js của bạn
 import { doc, setDoc, deleteDoc, collection, query, where, onSnapshot, getDoc } from 'firebase/firestore';
@@ -401,6 +401,24 @@ const WEB_APP_URL = useMemo(() => {
   const [typedMaThanhVien, setTypedMaThanhVien] = useState('');
   // 👥 Phiên đăng nhập hiện tại: { vaiTro, maTrai, maThanhVien, emailChuTrai }
   const [phienDangNhap, setPhienDangNhap] = useState(null);
+  // 🏷 Tên trại hiện dưới chữ PigVN: lấy ở hồ sơ trại (Trai/{maTrai}), không có thì lấy tên lúc đăng ký (displayName)
+  const [tenTraiHienThi, setTenTraiHienThi] = useState('');
+  useEffect(() => {
+    let huy = false;
+    const tenHoSo = auth && auth.currentUser && !phienDangNhap?.maThanhVien ? String(auth.currentUser.displayName || '').trim() : '';
+    setTenTraiHienThi(tenHoSo);
+    const maTrai = phienDangNhap && phienDangNhap.maTrai;
+    if (maTrai) {
+      getDoc(doc(db, 'Trai', maTrai))
+        .then((snap) => {
+          const d = snap.exists() ? snap.data() : null;
+          const ten = d ? String(d.tenTrai || d.ten || '').trim() : '';
+          if (!huy && ten) setTenTraiHienThi(ten);
+        })
+        .catch(() => {}); // không đọc được hồ sơ trại -> giữ tên hồ sơ / email
+    }
+    return () => { huy = true; };
+  }, [phienDangNhap && phienDangNhap.maTrai, phienDangNhap && phienDangNhap.maThanhVien]);
   const [hienQuanLyThanhVien, setHienQuanLyThanhVien] = useState(false);
 
   const unsubscribeRefs = React.useRef({ lichSu: null, maTai: null, chuongThit: null, cauHinhVacXin: null, soTay: null });
@@ -1031,6 +1049,54 @@ const [dataHeoThit, setDataHeoThit] = useState(null);
   };
 
      // 🎯 KHÔI PHỤC HÀM ĐĂNG NHẬP NGUYÊN BẢN 100% - CHẤP MỌI KIỂU CHỮ HOA/THƯỜNG - ĐỌC JSON SẠCH
+  // 🔑 QUÊN MẬT KHẨU: Firebase gửi thư có link đặt lại mật khẩu
+  const handleQuenMatKhau = () => {
+    const email = String(typedEmail || '').toLowerCase().replace(/\s+/g, '');
+    if (!email || !email.includes('@')) return Alert.alert('Quên mật khẩu', 'Nhập email đăng nhập của bạn vào ô Email trước, rồi bấm "Quên mật khẩu?".');
+    Alert.alert('Đặt lại mật khẩu?', `Gửi link đặt lại mật khẩu tới:\n${email}`, [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Gửi', onPress: async () => {
+        try {
+          auth.languageCode = 'vi';
+          await sendPasswordResetEmail(auth, email);
+          setTimeout(() => Alert.alert('Đã gửi', `Nếu ${email} đã đăng ký PigVN, bạn sẽ nhận được thư có link đặt lại mật khẩu trong vài phút.\n\nKhông thấy thư thì kiểm tra cả mục Thư rác (Spam).`), Platform.OS === 'ios' ? 400 : 0);
+        } catch (e) {
+          const ma = e && e.code;
+          const loi = ma === 'auth/invalid-email' ? 'Email không đúng định dạng.'
+            : ma === 'auth/user-not-found' ? 'Email này chưa đăng ký PigVN.'
+            : ma === 'auth/too-many-requests' ? 'Bạn gửi quá nhiều lần, vui lòng thử lại sau ít phút.'
+            : ma === 'auth/network-request-failed' ? 'Không có mạng, vui lòng kiểm tra kết nối.'
+            : 'Chưa gửi được, vui lòng thử lại.';
+          setTimeout(() => Alert.alert('Lỗi', loi), Platform.OS === 'ios' ? 400 : 0);
+        }
+      } },
+    ]);
+  };
+
+  // 🔑 ĐỔI MẬT KHẨU (chủ trại, trong Cài đặt): xác minh mật khẩu cũ rồi mới đổi. Lỗi -> ném chữ tiếng Việt cho màn Cài đặt hiện
+  const handleDoiMatKhau = async (cu, moi) => {
+    const user = auth.currentUser;
+    if (!user || !user.email) throw new Error('Phiên đăng nhập đã hết, vui lòng đăng xuất rồi đăng nhập lại.');
+    try {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, cu));
+    } catch (e) {
+      const ma = e && e.code;
+      if (ma === 'auth/wrong-password' || ma === 'auth/invalid-credential' || ma === 'auth/invalid-login-credentials') throw new Error('Mật khẩu hiện tại không đúng.');
+      if (ma === 'auth/too-many-requests') throw new Error('Nhập sai quá nhiều lần, vui lòng thử lại sau ít phút.');
+      if (ma === 'auth/network-request-failed') throw new Error('Không có mạng, vui lòng kiểm tra kết nối.');
+      throw new Error('Chưa xác minh được mật khẩu hiện tại, vui lòng thử lại.');
+    }
+    try {
+      await updatePassword(user, moi);
+    } catch (e) {
+      const ma = e && e.code;
+      if (ma === 'auth/weak-password') throw new Error('Mật khẩu mới quá yếu, cần ít nhất 6 ký tự.');
+      if (ma === 'auth/network-request-failed') throw new Error('Không có mạng, vui lòng kiểm tra kết nối.');
+      throw new Error('Chưa đổi được mật khẩu, vui lòng thử lại.');
+    }
+    baoNho('Đã đổi mật khẩu');
+  };
+
     const handleLoginSubmit = () => {
     if (!typedEmail.trim()) return Alert.alert("Thông báo", "Vui lòng nhập Số tài khoản (Email)!");
     // 👥 Có nhập mã thành viên -> đăng nhập kiểu thành viên (PIN 6 số)
@@ -2946,6 +3012,52 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
   };
 
 
+  // ➕ THÊM NHIỀU MÃ TAI MỘT LÚC (ThemNhieuMaTai.js đã lọc mã trùng). Ghi theo lô 400 dòng / lần.
+  const handleSaveNhieuMaTai = async (dsMa, giong, lua) => {
+    if (chanNeuKhongDuQuyen('them')) throw new Error('khong_du_quyen'); // 🔐
+    const { doc, writeBatch } = require('firebase/firestore');
+    const daCo = new Set((Array.isArray(danhSachMaTai) ? danhSachMaTai : []).map((h) => (h && h.maTai ? h.maTai.toString().toUpperCase().trim() : '')));
+    const maMoi = [...new Set(dsMa.map((m) => String(m).toUpperCase().trim()).filter((m) => m && !daCo.has(m)))];
+    if (!maMoi.length) return 0;
+    const bay = new Date();
+    const chuoiGioNhap = `${String(bay.getDate()).padStart(2, '0')}/${String(bay.getMonth() + 1).padStart(2, '0')}/${bay.getFullYear()} ${String(bay.getHours()).padStart(2, '0')}:${String(bay.getMinutes()).padStart(2, '0')}:${String(bay.getSeconds()).padStart(2, '0')}`;
+    const goc = bay.getTime();
+    const luaGhi = lua && String(lua).trim() ? String(lua).trim() : 'Hậu Bị';
+    const cacDong = maMoi.map((ma, i) => ({
+      id: `MTSK_${goc + i}`,
+      userEmail: userEmail ? userEmail.toLowerCase().trim() : '',
+      thoiGianNhap: chuoiGioNhap,
+      nhom: luaGhi, maTai: ma, giong: giong || 'Nái Nhà', luaGoc: luaGhi, luaHienThiThongMinh: luaGhi,
+      ngayPhoi: '', ngayCotI: '---', ngayDuKienDeMoi: '---',
+      trangThaiDienThoai: 'Chờ Phối', trangThai: 'Chờ Phối', trangThaiCotH: 'Chờ Phối',
+      ghiChu: 'Them nhieu ma tai mot luc', syncStatus: 'synced', actionType: 'mt_create',
+    }));
+    setDongBoStatus(`⏳ Đang lưu ${cacDong.length} mã tai mới...`);
+    const dau = dauTao(); // ✍️
+    for (let i = 0; i < cacDong.length; i += 400) {
+      const batch = writeBatch(db);
+      cacDong.slice(i, i + 400).forEach((d) => {
+        const { syncStatus: _b1, actionType: _b2, ...ghi } = d;
+        batch.set(doc(db, 'Danh_Sach_Ma_Tai', d.id), { ...ghi, ...dau });
+      });
+      await batch.commit();
+    }
+    setIdsMoiTaoGanDay((prev) => { const m = { ...prev }; cacDong.forEach((d) => { m[d.id] = true; }); return m; });
+    // Firestore thường đã tự đổ các mã mới về (lắng nghe trực tiếp) trước khi lưu xong -> gộp theo id, không thêm trùng
+    const idMoi = new Set(cacDong.map((d) => d.id));
+    const gop = (cu) => [...cacDong.slice().reverse(), ...(Array.isArray(cu) ? cu : []).filter((h) => !(h && idMoi.has(h.id)))];
+    setDanhSachMaTai((prev) => gop(prev));
+    if (global && Array.isArray(global.danhSachCapNhatTrangThai)) global.danhSachCapNhatTrangThai = gop(global.danhSachCapNhatTrangThai);
+    setDongBoStatus(`✅ Đã thêm ${cacDong.length} mã tai mới`);
+    baoNho(`Đã thêm ${cacDong.length} mã tai (${cacDong[0].maTai} → ${cacDong[cacDong.length - 1].maTai})`);
+    try {
+      const khoa = `cache_tonghop_pigvn_${userEmail ? userEmail.toString().toLowerCase().trim() : ''}`;
+      const tho = await AsyncStorage.getItem(khoa);
+      if (tho !== null) { const kq = JSON.parse(tho); kq.tab2 = gop(kq.tab2); await AsyncStorage.setItem(khoa, JSON.stringify(kq)); }
+    } catch (e) {}
+    return cacDong.length;
+  };
+
   const handleMtEditClick = (item) => {
     if (chanNeuKhongDuQuyen('sua', item)) return; // 🔐
     setMtEditingId(item.id); setMtEditMaTai(item.maTai); setMtEditGiong(item.giong); setMtEditLua(item.lua);
@@ -3013,6 +3125,76 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
   const [hienCaiDat, setHienCaiDat] = useState(false);
   useEffect(() => { docCoChu().then((m) => setCoChu(m)); }, []);
   const doiCoChu = (ma) => { luuCoChu(ma).then((m) => setCoChu(m)); };
+
+  // 🔄 LÀM LẠI TỪ ĐẦU: xóa theo phần khách chọn (nhatKy / maTai / heoThit)
+  const laDongDe = (d) => d && String(d.suKien || '').trim().normalize('NFC') === 'Đẻ';
+  const soLieuLamLai = {
+    nhatKy: (Array.isArray(danhSachLichSu) ? danhSachLichSu : []).filter((d) => d && d.id).length,
+    maTai: (Array.isArray(danhSachMaTai) ? danhSachMaTai : []).filter((d) => d && d.id).length,
+    heoThit: (Array.isArray(danhSachChuongThit) ? danhSachChuongThit : []).filter((d) => d && d.id && d.suKienHeoThit !== 'TAO_CHUONG').length,
+  };
+  const handleLamLaiTuDau = async (chon) => {
+    if (chanNeuKhongDuQuyen('chuTrai')) return; // 🔐
+    const { writeBatch } = require('firebase/firestore');
+    const theoLo = async (cacViec) => { // cacViec: [(batch) => void], 400 việc / lượt
+      for (let i = 0; i < cacViec.length; i += 400) {
+        const batch = writeBatch(db);
+        cacViec.slice(i, i + 400).forEach((f) => f(batch));
+        await batch.commit();
+      }
+    };
+    const lichSu = (Array.isArray(danhSachLichSu) ? danhSachLichSu : []).filter((d) => d && d.id);
+    const maTai = (Array.isArray(danhSachMaTai) ? danhSachMaTai : []).filter((d) => d && d.id);
+    const heoThit = (Array.isArray(danhSachChuongThit) ? danhSachChuongThit : []).filter((d) => d && d.id && d.suKienHeoThit !== 'TAO_CHUONG');
+    const ketQua = [];
+    setDongBoStatus('⏳ Đang xóa dữ liệu, vui lòng không tắt app...');
+    try {
+      if (chon.nhatKy) {
+        // Việc chuồng đẻ (hao hụt, cộng/tách, tick vắc xin) gắn theo dòng Đẻ -> xóa cùng
+        await theoLo(lichSu.filter(laDongDe).map((d) => (b) => b.delete(doc(db, 'Viec_Chuong_De', maDocViecDe(d.id)))));
+        await theoLo(lichSu.map((d) => (b) => b.delete(doc(db, 'Du_Lieu_Goc', String(d.id)))));
+        setDanhSachLichSu([]);
+        ketQua.push(`${lichSu.length} dòng nhật ký`);
+        if (!chon.maTai) {
+          // Giữ Sổ mã tai -> đưa mọi nái về "Chờ phối", bỏ ngày phối / ngày dự kiến đẻ cũ
+          const veChoPhoi = { trangThaiDienThoai: 'Chờ Phối', trangThai: 'Chờ Phối', trangThaiCotH: 'Chờ Phối', ngayPhoi: '', ngayCotI: '---', ngayDuKienDeMoi: '---', ngayDeCotJ: '' };
+          const dau = dauSua();
+          await theoLo(maTai.map((d) => (b) => b.set(doc(db, 'Danh_Sach_Ma_Tai', String(d.id)), { ...veChoPhoi, ...dau }, { merge: true })));
+          setDanhSachMaTai((prev) => (Array.isArray(prev) ? prev.map((h) => (h ? { ...h, ...veChoPhoi } : h)) : prev));
+        }
+      }
+      if (chon.maTai) {
+        await theoLo(maTai.map((d) => (b) => b.delete(doc(db, 'Danh_Sach_Ma_Tai', String(d.id)))));
+        setDanhSachMaTai([]);
+        if (global) global.danhSachCapNhatTrangThai = [];
+        ketQua.push(`${maTai.length} mã tai`);
+      }
+      if (chon.heoThit) {
+        // Giữ dòng tạo ô (TAO_CHUONG) -> các ô chuồng vẫn còn, chỉ trống heo
+        await theoLo(heoThit.map((d) => (b) => b.delete(doc(db, 'Chuong_Thit', String(d.id)))));
+        setDanhSachChuongThit((prev) => (Array.isArray(prev) ? prev.filter((d) => d && d.suKienHeoThit === 'TAO_CHUONG') : []));
+        ketQua.push(`${heoThit.length} dòng heo thịt`);
+      }
+      // Bộ nhớ tạm trên máy
+      try {
+        const khoa = `cache_tonghop_pigvn_${userEmail ? userEmail.toString().toLowerCase().trim() : ''}`;
+        const tho = await AsyncStorage.getItem(khoa);
+        if (tho !== null) {
+          const kq = JSON.parse(tho);
+          if (chon.nhatKy) kq.tab1 = [];
+          if (chon.maTai) kq.tab2 = [];
+          else if (chon.nhatKy) kq.tab2 = (kq.tab2 || []).map((h) => (h ? { ...h, trangThaiDienThoai: 'Chờ Phối', trangThai: 'Chờ Phối', trangThaiCotH: 'Chờ Phối', ngayPhoi: '', ngayCotI: '---', ngayDuKienDeMoi: '---', ngayDeCotJ: '' } : h));
+          await AsyncStorage.setItem(khoa, JSON.stringify(kq));
+        }
+      } catch (e) {}
+      setDongBoStatus('✅ Đã xóa xong');
+      baoNho(`Đã xóa ${ketQua.join(', ')}`);
+    } catch (e) {
+      console.log('❌ Lỗi làm lại từ đầu:', e);
+      setDongBoStatus('⚠️ Chưa xóa hết');
+      Alert.alert('Lỗi', `Chưa xóa hết được${ketQua.length ? ` (đã xóa: ${ketQua.join(', ')})` : ''}. Vui lòng kiểm tra mạng và bấm lại để xóa tiếp.`);
+    }
+  };
 
   const duViecChuongDe = useViecChuongDe({ danhSachLichSu, cauHinhVacXin: danhSachCauHinhVacXin, userEmail, parseToDateObject });
   const dataHeoThitApp = React.useMemo(() => {
@@ -3097,7 +3279,7 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
             borderColor: '#ffd3b6', 
             borderRadius: 6, 
             backgroundColor: '#ffffff',
-            marginBottom: 25,
+            marginBottom: typedMaThanhVien.trim() ? 25 : 6,
             height: 44,
             paddingHorizontal: 12
           }}>
@@ -3122,6 +3304,14 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
               <Text style={{ fontSize: 16 }}>{isPasswordVisible ? "👁️" : "🙈"}</Text>
             </TouchableOpacity>
           </View>
+
+          {/* 🔑 QUÊN MẬT KHẨU (chỉ tài khoản chủ trại; thành viên dùng PIN do chủ trại cấp) */}
+          {!typedMaThanhVien.trim() && (
+            <TouchableOpacity activeOpacity={0.6} disabled={isAuthLoading} onPress={handleQuenMatKhau}
+              style={{ alignSelf: 'flex-end', paddingVertical: 4, marginBottom: 15 }} hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}>
+              <Text style={{ color: '#e65100', fontSize: 13, fontWeight: '600' }}>Quên mật khẩu?</Text>
+            </TouchableOpacity>
+          )}
 
           <View style={{ marginTop: 5 }}>
             {isAuthLoading ? (
@@ -3247,8 +3437,8 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
               <Text style={{ fontSize: 15, fontWeight: '900', color: '#e65100', letterSpacing: 0.3 }}>PigVN</Text>
               <Text style={{ fontSize: 12, color: '#555555', marginTop: 1 }} numberOfLines={1}>
                 {phienDangNhap && phienDangNhap.maThanhVien
-                  ? `${phienDangNhap.maThanhVien} · ${TEN_VAI_TRO[phienDangNhap.vaiTro] || ''}`
-                  : userEmail}
+                  ? `${tenTraiHienThi ? `${tenTraiHienThi} · ` : ''}${phienDangNhap.maThanhVien} · ${TEN_VAI_TRO[phienDangNhap.vaiTro] || ''}`
+                  : (tenTraiHienThi || userEmail)}
               </Text>
             </View>
 
@@ -3390,6 +3580,7 @@ filterSuKienTab1={filterSuKienTab1} setFilterSuKienTab1={setFilterSuKienTab1}
   setLoadingLichSuDe={setLoadingLichSuDe}
   setMangLichSuDeCuaTai={setMangLichSuDeCuaTai}
   handleSaveMaTai={handleSaveMaTai}
+  handleSaveNhieuMaTai={handleSaveNhieuMaTai}
   handleMtEditClick={handleMtEditClick}
   setDongBoStatus={setDongBoStatus}
   guiYeuCauMang={guiYeuCauMang}
@@ -3971,7 +4162,18 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
 </Modal>
 
       {/* ⚙️ Cửa sổ cài đặt */}
-      <ManHinhCaiDat visible={hienCaiDat} onClose={() => setHienCaiDat(false)} coChu={coChu} onDoiCoChu={doiCoChu} />
+      <ManHinhCaiDat visible={hienCaiDat} onClose={() => setHienCaiDat(false)} coChu={coChu} onDoiCoChu={doiCoChu}
+        tenTrai={tenTraiHienThi}
+        soLieuLamLai={soLieuLamLai}
+        onDoiMatKhau={phienDangNhap && phienDangNhap.vaiTro === 'CHU_TRAI' && !phienDangNhap.maThanhVien ? handleDoiMatKhau : null}
+        onLamLaiTuDau={phienDangNhap && phienDangNhap.vaiTro === 'CHU_TRAI' ? handleLamLaiTuDau : null}
+        onLuuTenTrai={phienDangNhap && phienDangNhap.vaiTro === 'CHU_TRAI' && phienDangNhap.maTrai ? async (t) => {
+          // Chỉ sửa đúng ô tenTrai của hồ sơ trại (luật Firestore chỉ cho chủ trại đổi ô này)
+          const { updateDoc } = require('firebase/firestore');
+          await updateDoc(doc(db, 'Trai', phienDangNhap.maTrai), { tenTrai: t });
+          setTenTraiHienThi(t);
+          baoNho('Đã lưu tên trại');
+        } : null} />
 
       {/* ✅ Thông báo nhỏ: hiện ngay trên thanh tab dưới cùng rồi tự ẩn */}
       <KhayThongBaoNho cachDay={94 + (insets.bottom > 0 ? insets.bottom : 6) + 14} />
