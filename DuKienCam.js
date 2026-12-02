@@ -54,8 +54,8 @@ export const DINH_MUC_MAC_DINH = {
   ],
   kgCaiSua: 7,        // Cân nặng heo con lúc cai sữa
   kgXuat: 115,        // Cân nặng lúc xuất chuồng (đạt ở tuần tuanXuatBan)
-  ngayCaiSua: 26,     // Số ngày nuôi con đến cai sữa
-  ngayChoPhoi: 7,     // Số ngày từ cai sữa đến phối lại
+  ngayCaiSua: 22,     // Số ngày nuôi con đến cai sữa
+  ngayChoPhoi: 5,     // Số ngày từ cai sữa đến phối lại
   tuanXuatBan: 21,    // Tuần tuổi xuất chuồng (quá tuần này không tính cám)
   kgMoiBao: 25,       // Để quy ra số bao
   tanMoiXe: 0,        // Cỡ xe cám (tấn), 0 = trại mua theo bao, không hiện phần xe
@@ -123,6 +123,18 @@ export const canNangTheoTuoi = (dm, tuoiNgay) => {
     if (x <= xb) return w0 + (w1 - w0) * (ya + ((x - xa) / (xb - xa)) * (yb - ya));
   }
   return w1;
+};
+// ⚖️ Chữ gợi ý "≈ khoảng X kg/con" theo tuần tuổi (dùng ở ô nhập tuần khi Nhập heo).
+// Dùng định mức của trại nếu đã đọc (global.__pigvnDinhMuc), chưa có thì dùng mẫu chung.
+export const chuKgTheoTuan = (tuan) => {
+  const t = Number(tuan);
+  if (!(t > 0)) return '';
+  const dm = global.__pigvnDinhMuc || ghepDinhMuc(null);
+  const ngay = t * 7 - 3; // giữa tuần
+  if (ngay < so(dm.ngayCaiSua)) return `≈ Heo ${t} tuần khoảng ${so(dm.kgCaiSua)} kg/con trở xuống (vừa cai sữa)`;
+  const kg = canNangTheoTuoi(dm, ngay);
+  const tron = kg < 30 ? Math.round(kg) : Math.round(kg / 5) * 5;
+  return `≈ Heo ${t} tuần khoảng ${tron} kg/con`;
 };
 // Tuần tuổi (ước tính) khi heo đạt cân nặng kg -> để hiện gợi ý "≈ tuần" trong cài đặt
 export const tuanKhiDat = (dm, kg) => {
@@ -241,14 +253,14 @@ export const tinhDuKienCam = ({ danhSachLichSu, soNai, dataHeoThit, dinhMuc, tu,
 // ---------- GIAO DIỆN ----------
 const dinhDang = (kg) => Math.round(kg).toLocaleString('vi-VN');
 const soBao = (kg, bao) => Math.ceil(kg / (bao || 25));
-// "3 bao 12 kg": số bao chẵn + số kg lẻ còn lại (chưa tới 1 bao thì chỉ ghi kg)
+// "3 Bao + 12kg": số bao chẵn + số kg lẻ còn lại (chưa tới 1 bao thì chỉ ghi kg)
 const baoVaKg = (kg, bao) => {
   const b = bao || 25;
   const chan = Math.floor(kg / b);
   const le = kg - chan * b;
   const chuLe = le < 10 ? le.toFixed(1).replace('.', ',').replace(',0', '') : String(Math.round(le));
   if (chan <= 0) return `${chuLe} kg`;
-  return Math.round(le) <= 0 ? `${chan} bao` : `${chan} bao ${chuLe} kg`;
+  return Math.round(le) <= 0 ? `${chan} bao` : `${chan} Bao + ${chuLe}kg`;
 };
 const KY = [
   { ma: 'HOM_NAY', ten: 'Hôm nay' },
@@ -607,6 +619,7 @@ export default function KhoiDuKienCam({ danhSachLichSu, danhSachMaTai, dataHeoTh
   }, [maTrai]);
 
   const dinhMuc = useMemo(() => ghepDinhMuc(dinhMucLuu), [dinhMucLuu]);
+  useEffect(() => { global.__pigvnDinhMuc = dinhMuc; }, [dinhMuc]); // cho chữ gợi ý kg ở form Nhập heo
   const soNai = (Array.isArray(global.danhSachCapNhatTrangThai) && global.danhSachCapNhatTrangThai.length) ? global.danhSachCapNhatTrangThai : danhSachMaTai;
   const kq = useMemo(() => {
     const { tu, den } = tinhKy(ky);
@@ -672,9 +685,6 @@ export default function KhoiDuKienCam({ danhSachLichSu, danhSachMaTai, dataHeoTh
       <DongNhom ten="Nái nuôi con" mau={MAU.nai.cham} kg={kq.nai.nuoi1 + kq.nai.nuoi2 + kq.nai.nuoi3} bao={bao} />
       <DongNhom ten="Heo con và heo thịt" mau={MAU.heo.cham} kg={kq.tongHeo} bao={bao} chip={chipHeo} />
 
-      {kgXe <= 0 && laChuTrai() ? (
-        <TouchableOpacity onPress={() => setMoCaiDat(true)}><Text style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 6 }}>Đặt cám theo xe? Nhập cỡ xe trong ⚙️ Định mức để biết 1 xe dùng mấy ngày.</Text></TouchableOpacity>
-      ) : null}
 
       <ManHinhDinhMuc visible={moCaiDat} onClose={() => setMoCaiDat(false)} dinhMuc={dinhMuc} maTrai={maTrai} />
     </View>

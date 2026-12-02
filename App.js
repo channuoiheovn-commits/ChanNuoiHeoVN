@@ -46,7 +46,7 @@ import DataEntryTab from './DataEntryTab';         // [Phân hệ Tab 1] Form Nh
 import SowRegistryTab from './SowRegistryTab';     // [Phân hệ Tab 2] Danh Bạ Sổ Mã Tai, chia nhóm chuồng (Chờ phối, Mang thai, Nuôi con, Thải loại)
 import CongPhienBan from './CongPhienBan';
 import { ManHinhDangKy, ManHinhXacMinhEmail, damBaoCoTrai } from './ManHinhDangKy';
-import { tinhBaoCaoHeo } from './SoHeoThit'; // 🐷 Số heo thịt theo tuần tuổi tính ngay trên app
+import { tinhBaoCaoHeo, datNguonBaoCao, thuDoiChoXep, chuTuanAm } from './SoHeoThit'; // 🐷 Số heo thịt theo tuần tuổi tính ngay trên app
 import { datPhienGhi, dauTao, dauSua, boDauTao, chanNeuKhongDuQuyen } from './nguoiNhap'; // ✍️ Dấu ai nhập / ai sửa
 import { ManHinhQuanLyThanhVien, dangNhapThanhVien, layPhienDangNhap, theoDoiTaiKhoanThanhVien, TEN_VAI_TRO, KHOA_GHI_NHO } from './QuanLyThanhVien'; // 👥 Thành viên trại // 📝 Đăng ký trại mới + xác minh email // 🔐 BƯỚC 0: Chặn bản app quá cũ, yêu cầu cập nhật
 import { FarmProvider, useSow, useTask, useMeat } from './FarmContext'; // 🎯 ĐẤU NỐI 3 KÊNH SÓNG PHÂN RÃ CHUYÊN BIỆT
@@ -1960,13 +1960,34 @@ const handleXemChiTietHeo = (item) => {
     // ========================================================
   // 🎯 BẢN VÁ SỬA TỨC THÌ: GHI ĐÈ THẲNG FIRESTORE, TUYỆT DIỆT QUAY VÒNG CHỜ MẠNG
   // ========================================================
-  const handleSaveEdit = async () => {
+  // 🛡 Hỏi lại nếu sửa / xóa sự kiện nái làm Ô heo chưa sắp xếp chuồng bị âm (heo lứa đó đã xếp xuống ô / đã bán)
+  const hoiNeuChoXepAm = (dsMoi, laXoa, tiepTuc) => {
+    const am = thuDoiChoXep({ danhSachLichSu: dsMoi });
+    if (!am.length) return false;
+    setTimeout(() => Alert.alert(
+      'Ô heo chưa sắp xếp chuồng sẽ bị âm',
+      `Heo của lứa này đã được xếp xuống ô chuồng hoặc đã bán. ${laXoa ? 'Xóa dòng này' : 'Lưu thay đổi này'} thì Ô heo chưa sắp xếp chuồng sẽ âm ${chuTuanAm(am)}.\n\nNếu đúng là nhập sai, bạn vẫn ${laXoa ? 'xóa' : 'lưu'} được, sau đó vào tab Heo thịt, mở Ô heo chưa sắp xếp chuồng và bấm "Đưa phần âm về 0 con".`,
+      [{ text: 'Hủy', style: 'cancel' }, { text: laXoa ? 'Vẫn xóa' : 'Vẫn lưu', style: 'destructive', onPress: tiepTuc }]
+    ), Platform.OS === 'ios' ? 400 : 0);
+    return true;
+  };
+
+  const handleSaveEdit = async (boQuaKiemTraAm) => {
     if (chanNeuKhongDuQuyen('sua', Array.isArray(danhSachLichSu) ? danhSachLichSu.find(i => i && i.id === editingId) : null)) return; // 🔐
     if (editSuKien === "Đẻ" && String(editChonNuoi ?? '').trim() === '') {
       return Alert.alert("Thiếu Chọn nuôi", "Vui lòng nhập Số heo Chọn nuôi (nếu không nuôi con nào thì nhập 0).");
     }
     if (!editSoHeo.trim() && editCanNhapSoHeo && editSuKien !== "Đẻ") {
       return Alert.alert("Thông báo", "Vui lòng nhập Số Lượng heo!");
+    }
+    if (boQuaKiemTraAm !== true && Array.isArray(danhSachLichSu)) {
+      const cu = danhSachLichSu.find((i) => i && i.id === editingId) || {};
+      const xem = {
+        ...cu, ngay: editNgay, maTai: editMaTai ? editMaTai.toString().toUpperCase().trim() : '', suKien: editSuKien,
+        soHeo: String(editSuKien === "Đẻ" ? laySoAnToan(editSoHeo) : (editSoHeo.trim() !== "" ? Number(editSoHeo) : "")),
+        chonNuoi: editSuKien === "Đẻ" ? String(laySoAnToan(editChonNuoi)) : "0",
+      };
+      if (hoiNeuChoXepAm(danhSachLichSu.map((i) => (i && i.id === editingId ? xem : i)), false, () => handleSaveEdit(true))) return;
     }
     
     // Đóng ngay modal sửa lập tức để người nuôi không phải chờ đợi
@@ -2081,9 +2102,11 @@ const handleXemChiTietHeo = (item) => {
 
   // 🎯 BẢN VÁ XÓA TỨC THÌ: BĂM THẲNG VÀO FIRESTORE, TUYỆT DIỆT MỜ DÒNG CHỜ MẠNG
   // ========================================================
-  const handleXoaNhatKyChuDong = async (item) => {
+  const handleXoaNhatKyChuDong = async (item, boQuaKiemTraAm) => {
     if (chanNeuKhongDuQuyen('xoa', item)) return; // 🔐
     if (!item || !item.id) return;
+    if (boQuaKiemTraAm !== true && Array.isArray(danhSachLichSu)
+      && hoiNeuChoXepAm(danhSachLichSu.filter((i) => i && i.id !== item.id), true, () => handleXoaNhatKyChuDong(item, true))) return;
 
     // Khai báo thư viện xóa của Firestore trực tiếp trong hàm
     const { doc, deleteDoc } = require('firebase/firestore');
@@ -2993,6 +3016,8 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
   const duViecChuongDe = useViecChuongDe({ danhSachLichSu, cauHinhVacXin: danhSachCauHinhVacXin, userEmail, parseToDateObject });
   const dataHeoThitApp = React.useMemo(() => {
     const soNai = (Array.isArray(global.danhSachCapNhatTrangThai) && global.danhSachCapNhatTrangThai.length) ? global.danhSachCapNhatTrangThai : danhSachMaTai;
+    // 🛡 Ghi nhớ nguồn dữ liệu để các chỗ sửa / xóa kiểm tra trước: Ô heo chưa sắp xếp chuồng có bị âm không
+    datNguonBaoCao({ danhSachLichSu, danhSachMaTai: soNai, danhSachChuongThit, dieuChinhTheoMe: duViecChuongDe.dieuChinhTheoMe });
     const kq = tinhBaoCaoHeo({ danhSachLichSu, danhSachMaTai: soNai, danhSachChuongThit, dieuChinhTheoMe: duViecChuongDe.dieuChinhTheoMe });
     return { ...kq, camHeoThit: dataHeoThit ? dataHeoThit.camHeoThit : '0', camHeoNai: dataHeoThit ? dataHeoThit.camHeoNai : '0' };
   }, [danhSachLichSu, danhSachMaTai, danhSachChuongThit, dataHeoThit, global.danhSachCapNhatTrangThai, duViecChuongDe.dieuChinhTheoMe]);
@@ -3442,6 +3467,7 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
   cauHinhVacXin={danhSachCauHinhVacXin}
   userEmail={userEmail}
   duViec={duViecChuongDe}
+  handleXemChiTietHeo={handleXemChiTietHeo}
 />
 
 

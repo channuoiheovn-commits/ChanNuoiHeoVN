@@ -3,7 +3,8 @@ import { View, Text, TouchableOpacity, ScrollView, Modal, Alert, Animated, Easin
 import { layNoiCoHeoTheoTuan, ModalThaoTacHeo, OTuanChoXep, layDanhSachKhu } from './ChoXepChuong';
 import { tuoiDongChuong } from './SoHeoThit'; // 📍 heo của 1 tuần tuổi đang nằm ở đâu
 import FarmMapSubTab from './FarmMapSubTab';
-import ChonTuanGiaiDoan from './ChonTuanGiaiDoan'; // 🐷 chọn tuần theo giai đoạn (Bán / Hao hụt nhanh)
+import ChonTuanGiaiDoan from './ChonTuanGiaiDoan';
+import { MaterialCommunityIcons } from '@expo/vector-icons'; // icon giống các nút trong ô chuồng // 🐷 chọn tuần theo giai đoạn (Bán / Hao hụt nhanh)
 import { duocSuaXoa, duocThem, NhanChiXem, NhanNguoiNhap, laChuTrai } from './nguoiNhap'; // 🔐 quyền + ✍️ người tạo
 
 const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLichSu, lichSuHeoThit, lichSuHeo, historyData, dataLichSu, openGiaiDoan, setOpenGiaiDoan, handleMoModalHeoThit, handleMoSuaHeoThit, handleXoaXoaNhatKyChuDong, handleXoaNhatKyChuDong,danhSachChuongThit, 
@@ -45,6 +46,8 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
   // ========================================================
   const laySo = (v) => { const n = Number(String(v ?? '').trim()); return isNaN(n) ? 0 : n; };
   const dsCho = dataHeoThit && Array.isArray(dataHeoThit.choXepTheoTuoi) ? dataHeoThit.choXepTheoTuoi : [];
+  // ⚠️ Tuần nào Ô heo chưa sắp xếp chuồng đang âm (do sửa / xóa nhật ký sau khi heo đã xếp chuồng)
+  const choXepAm = dataHeoThit && dataHeoThit.choXepTho ? Object.entries(dataHeoThit.choXepTho).filter(([, v]) => Number(v) < 0).map(([t, v]) => ({ tuan: Number(t), so: Number(v) })) : [];
   const nguon = (dataHeoThit && dataHeoThit.nguon) || { theoMe: 0, choXep: 0, daXep: 0 };
   const tongHeo = dataHeoThit ? laySo(dataHeoThit.tongHeoThitSauBuTruRealTime) : 0;
   const cacTuan = [];
@@ -91,14 +94,16 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
       {/* ⚡ 3 NÚT NHẬP NHANH: vào là nhập được liền, không cần mở ô chuồng */}
       {tabCon === 'DAN' && dataHeoThit && duocThem() && (
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+          {/* Cùng tên, màu, icon với các nút trong ô chuồng / ô chưa xếp */}
           {[
-            { ma: 'NHAP_HEO', ten: '+ Nhập đàn', nen: '#e8f1ff', vien: '#9ec5fe', chu: '#0b5ed7' },
-            { ma: 'BAN_HEO', ten: 'Bán heo', nen: '#e9f7ef', vien: '#a3d9b8', chu: '#1e7e34' },
-            { ma: 'HAO_HUT', ten: 'Hao hụt', nen: '#fdecec', vien: '#f5b5b5', chu: '#c82333' },
+            { ma: 'NHAP_HEO', ten: 'Nhập Heo', icon: 'plus-circle-outline', mau: '#007bff' },
+            { ma: 'BAN_HEO', ten: 'Bán Heo', icon: 'cash-multiple', mau: '#28a745' },
+            { ma: 'HAO_HUT', ten: 'Hao Hụt', icon: 'minus-circle-outline', mau: '#dc3545' },
           ].map((n) => (
             <TouchableOpacity key={n.ma} activeOpacity={0.7} onPress={() => { setTuanNhanh(null); setThaoTacNhanh(n.ma); }}
-              style={{ flex: 1, paddingVertical: 11, borderRadius: 10, alignItems: 'center', backgroundColor: n.nen, borderWidth: 1, borderColor: n.vien }}>
-              <Text style={{ fontSize: 13.5, fontWeight: '900', color: n.chu }} numberOfLines={1}>{n.ten}</Text>
+              style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: n.mau }}>
+              <MaterialCommunityIcons name={n.icon} size={22} color={n.mau} />
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: n.mau, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>{n.ten}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -130,11 +135,11 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
             </View>
           ) : (
             <View style={{ backgroundColor: '#ffffff', borderRadius: 14, padding: 16, flexShrink: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: '900', color: thaoTacNhanh === 'BAN_HEO' ? '#1e7e34' : '#c82333' }}>{thaoTacNhanh === 'BAN_HEO' ? 'Bán heo' : 'Hao hụt'}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '900', color: thaoTacNhanh === 'BAN_HEO' ? '#28a745' : '#dc3545' }}>{thaoTacNhanh === 'BAN_HEO' ? 'Bán Heo' : 'Hao Hụt'}</Text>
               <Text style={{ fontSize: 12.5, color: '#6c757d', marginTop: 2, marginBottom: 10 }}>Chọn tuần tuổi của heo</Text>
               <ScrollView style={{ flexShrink: 1 }}>
                 {cacTuan.some((x) => x.so > 0) ? (
-                  <ChonTuanGiaiDoan chon={null} onChon={(t) => setTuanNhanh(t)} mau={thaoTacNhanh === 'BAN_HEO' ? '#1e7e34' : '#c82333'}
+                  <ChonTuanGiaiDoan chon={null} onChon={(t) => setTuanNhanh(t)} mau={thaoTacNhanh === 'BAN_HEO' ? '#28a745' : '#dc3545'}
                     soTheoTuan={Object.fromEntries(cacTuan.map((x) => [x.tuoi, x.so]))} />
                 ) : <Text style={{ fontSize: 13, color: '#8a929a' }}>Chưa có heo trong báo cáo.</Text>}
               </ScrollView>
@@ -163,7 +168,7 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
           {/* 1. DÒNG TỔNG */}
           <View style={{ backgroundColor: '#f8f9fa', borderRadius: 12, padding: 12, marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text style={{ fontSize: 14, fontWeight: '900', color: '#1a1f23' }}>HEO THỊT</Text>
+              <Text style={{ fontSize: 14, fontWeight: '900', color: '#1a1f23' }}>TỔNG SỐ HEO THỊT</Text>
               <Text style={{ fontSize: 22, fontWeight: '900', color: '#137333' }}>{tongHeo} con</Text>
             </View>
             <View style={{ flexDirection: 'row', marginTop: 8, gap: 6 }}>
@@ -217,6 +222,7 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
 
           {/* 3. Ô CHUỒNG — nơi thao tác duy nhất */}
           <FarmMapSubTab
+            choXepAm={choXepAm}
             danhSachChuongThit={chuongMoi}
             setDanhSachChuongThit={setDanhSachChuongThit}
             WEB_APP_URL={WEB_APP_URL}

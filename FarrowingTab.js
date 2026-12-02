@@ -15,6 +15,7 @@ const FarrowingTab = ({
   danhSachLichSu,
   danhSachMaTai,
   handleMoModalCaiSuaNhanh,
+  handleXemChiTietHeo, // 🐖 mở thẻ nái (Sổ tai)
   cauHinhVacXin,
   userEmail,
   duViec: duViecNgoai,
@@ -232,6 +233,13 @@ const FarrowingTab = ({
           item={naiChiTiet}
           du={duViec}
           onClose={() => setNaiChiTiet(null)}
+          onXemNai={(maTai) => {
+            // 🐖 Mở thẻ nái (lịch sử nái) trong Sổ tai: đóng cửa sổ này trước, iPhone không chồng 2 cửa sổ
+            const ma = String(maTai || '').toUpperCase().trim();
+            const nai = (Array.isArray(danhSachMaTai) ? danhSachMaTai : []).find((h) => h && String(h.maTai || '').toUpperCase().trim() === ma);
+            setNaiChiTiet(null);
+            if (nai && typeof handleXemChiTietHeo === 'function') setTimeout(() => handleXemChiTietHeo(nai), Platform.OS === 'ios' ? 450 : 50);
+          }}
           onCaiSua={() => {
             const it = naiChiTiet;
             setNaiChiTiet(null);
@@ -265,7 +273,7 @@ const DongNaiDe = ({ item, du, onMo, onCaiSua, dangLuuCai, onHao, onGhep }) => {
       style={{ marginTop: 8, backgroundColor: '#ffffff', borderRadius: 12, borderWidth: 1, borderColor: '#e3e7ec', paddingVertical: 10, paddingHorizontal: 12 }}>
       {/* Hàng 1: mã tai */}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={{ flex: 1, fontSize: 17, fontWeight: '900', color: '#1b1f1d' }} numberOfLines={1}>{item.maTai}</Text>
+        <Text style={{ flex: 1, fontSize: 17, fontWeight: '900', color: '#c2410c' }} numberOfLines={1}>{item.maTai}</Text>
         {/* Ô việc chuồng đẻ: góc phải, cạnh mã tai */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 3, maxWidth: '60%' }}>
           {HIEN_VIEC_CHUONG_DE && tts.map((t, i) => (
@@ -275,7 +283,7 @@ const DongNaiDe = ({ item, du, onMo, onCaiSua, dangLuuCai, onHao, onGhep }) => {
         <Text style={{ fontSize: 16, color: '#adb5bd', marginLeft: 6 }}>›</Text>
       </View>
       {/* Hàng 2: lứa · ngày đẻ · số ngày */}
-      <Text style={{ fontSize: 12, color: '#5b625e', marginTop: 2 }} numberOfLines={1}>{lua}Đẻ {ngayDe} · {ngay === 0 ? 'hôm nay' : `${ngay} ngày`}</Text>
+      <Text style={{ fontSize: 12, color: '#5b625e', marginTop: 2 }} numberOfLines={1}>{lua}Đẻ {ngayDe} · <Text style={{ fontWeight: '900', color: '#1b1f1d' }}>{ngay === 0 ? 'Đẻ hôm nay' : `Đã đẻ ${ngay} ngày`}</Text></Text>
       {/* Hàng 3: 4 ô số gọn — Sơ sinh · Hao lúc đẻ · Chọn nuôi · Còn lại */}
       <View style={{ flexDirection: 'row', gap: 5, marginTop: 6 }}>
         {[
@@ -331,7 +339,7 @@ const DongNaiDe = ({ item, du, onMo, onCaiSua, dangLuuCai, onHao, onGhep }) => {
 
 // ===================== CỬA SỔ CHI TIẾT 1 NÁI =====================
 // 4 ô số liệu + 2 tab nhỏ: Lịch sử (hao hụt / cộng thêm) · Việc chuồng đẻ
-const ModalChiTietNaiDe = ({ item, du, onClose }) => {
+const ModalChiTietNaiDe = ({ item, du, onClose, onXemNai }) => {
   const [tab, setTab] = useState(HIEN_VIEC_CHUONG_DE ? 'VIEC' : 'LICH_SU'); // LICH_SU | VIEC
   const nai = du.naiTuThe(item.maTai);
   const so = nai ? du.soConCuaO(nai) : null;
@@ -360,9 +368,15 @@ const ModalChiTietNaiDe = ({ item, du, onClose }) => {
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 14 }}>
         <View style={{ backgroundColor: '#ffffff', borderRadius: 14, padding: 14, maxHeight: '90%' }}>
-          <Text style={{ fontSize: 20, fontWeight: '900', color: '#1b1f1d' }}>{item.maTai}</Text>
+          {/* Bấm mã tai -> xem thẻ nái (lịch sử các lứa, nhật ký, đánh giá) */}
+          <TouchableOpacity activeOpacity={0.6} onPress={() => onXemNai && onXemNai(item.maTai)} style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' }}>
+            <Text style={{ fontSize: 20, fontWeight: '900', color: '#c2410c' }}>{item.maTai}</Text>
+            <View style={{ marginLeft: 8, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 12, backgroundColor: '#e8f4fa', borderWidth: 1, borderColor: '#b6dcee' }}>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0b6e99' }}>Xem thẻ nái ›</Text>
+            </View>
+          </TouchableOpacity>
           <Text style={{ fontSize: 12.5, color: '#5b625e', marginTop: 2 }}>
-            {item.luaDe && item.luaDe !== '---' ? `${item.luaDe} · ` : ''}Đẻ {String(item.ngayDe || '---').substring(0, 10)}{nai ? ` · ${nai.tuoi} ngày nuôi con` : ''}
+            {item.luaDe && item.luaDe !== '---' ? `${item.luaDe} · ` : ''}Đẻ {String(item.ngayDe || '---').substring(0, 10)}{nai ? ' · ' : ''}{nai ? <Text style={{ fontWeight: '900', color: '#1b1f1d' }}>{nai.tuoi === 0 ? 'Đẻ hôm nay' : `Đã đẻ ${nai.tuoi} ngày`}</Text> : null}
           </Text>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
             <O nhan="Sơ sinh" gt={item.soHeoCon || 0} />

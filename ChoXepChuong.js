@@ -10,9 +10,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Modal, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, Animated, Easing, Keyboard } from 'react-native';
 import { formatVNDate, parseToDateObject } from './DateUtils';
-import { ghiDongMoi } from './chuongThitService';
+import { ghiDongMoi, ghiNhieuDong } from './chuongThitService';
 import { chanNeuKhongDuQuyen, duocThem } from './nguoiNhap';
 import { baoNho } from './ThongBaoNho';
+import { chuKgTheoTuan } from './DuKienCam'; // ⚖️ ≈ kg theo tuần tuổi
 import { KHU_CHO_XEP, TEN_CHUONG_CHO_XEP, tuoiDongChuong } from './SoHeoThit';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import ChonNgay from './ChonNgay'; // 📅 chọn ngày dạng cửa sổ
@@ -251,7 +252,8 @@ export function ModalThaoTacHeo({ nhung, onThanhCong, visible, hanhDong, tuoiBan
                 <>
                   <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 4 }}>Tuần tuổi của heo lúc nhập:</Text>
                   <TextInput value={tuoiNhap} onChangeText={(t) => setTuoiNhap(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="VD: 8"
-                    style={{ height: 44, borderWidth: 1.5, borderColor: '#ced4da', borderRadius: 10, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#111111', marginBottom: 12 }} />
+                    style={{ height: 44, borderWidth: 1.5, borderColor: '#ced4da', borderRadius: 10, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#111111', marginBottom: tuoiNhap ? 4 : 12 }} />
+                  {tuoiNhap ? <Text style={{ fontSize: 11.5, fontWeight: 'bold', color: '#137333', marginBottom: 12 }}>{chuKgTheoTuan(tuoiNhap)}</Text> : null}
                 </>
               )}
               {laChonNoi && (
@@ -363,10 +365,46 @@ const NUT_CHO_XEP = [
   { hd: 'BAN_HEO', ten: 'Bán Heo', icon: 'cash-multiple' },
   { hd: 'HAO_HUT', ten: 'Hao Hụt', icon: 'minus-circle-outline' },
   { hd: 'XEP', ten: 'Luân Chuyển', icon: 'swap-horizontal' },
-  { hd: 'XOA_HEO', ten: 'Xóa', icon: 'delete-outline' },
+  { hd: 'XOA_HEO', ten: 'Xóa Heo', icon: 'delete-outline' },
 ];
 
-export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTuoi, danhSachKhu, danhSachChuongThit, userEmail, onDaGhi, setDongBoStatus, NutSuaXoa }) {
+// ========================================================
+// ⚠️ Ô HEO CHƯA SẮP XẾP CHUỒNG ĐANG ÂM: cảnh báo + nút đưa phần âm về 0
+// choXepAm: [{ tuan, so (âm) }] lấy từ báo cáo (choXepTho)
+// ========================================================
+export function CanhBaoChoXepAm({ choXepAm, userEmail, onDaGhi }) {
+  const ds = Array.isArray(choXepAm) ? choXepAm.filter((x) => Number(x.so) < 0) : [];
+  if (!ds.length) return null;
+  const tong = ds.reduce((t, x) => t - Number(x.so), 0);
+  const duaVe0 = () => Alert.alert(
+    'Đưa phần âm về 0 con?',
+    `Ô heo chưa sắp xếp chuồng đang âm ${ds.map((x) => `${Math.abs(x.so)} con tuần ${x.tuan}`).join(', ')}. App sẽ ghi dòng điều chỉnh để phần âm về 0 (không tính là nhập, bán hay hao hụt).`,
+    [{ text: 'Hủy', style: 'cancel' }, { text: 'Đưa về 0', onPress: () => {
+      if (chanNeuKhongDuQuyen('them')) return;
+      const homNay = formatVNDate(new Date());
+      ghiNhieuDong(ds.map((x) => ({
+        userEmail, tenKhu: KHU_CHO_XEP, tenChuong: TEN_CHUONG_CHO_XEP, soCon: -Number(x.so), tuanTuoi: x.tuan, ngayNhapChuong: homNay,
+        ghiChu: '[ĐIỀU CHỈNH]: Đưa số âm về 0 (sổ bị âm do sửa / xóa nhật ký)', soBaoCam: 0, soLieuVaccine: 0, suKienHeoThit: 'DIEU_CHINH',
+      })))
+        .then((cacDong) => { if (typeof onDaGhi === 'function') (cacDong || []).forEach((d) => onDaGhi(d)); baoNho(`Đã đưa Ô heo chưa sắp xếp chuồng về đúng số (bỏ phần âm ${tong} con)`); })
+        .catch(() => Alert.alert('Lỗi', 'Chưa lưu được, vui lòng kiểm tra mạng và thử lại.'));
+    } }]
+  );
+  return (
+    <View style={{ marginTop: 6, marginBottom: 6 }}>
+      <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#c82333', lineHeight: 16 }}>
+        {`⚠️ Sổ ô này đang âm ${tong} con (thường do đã sửa / xóa dòng Đẻ, Cai Sữa hoặc Nhập đàn sau khi heo đã xếp chuồng / đã bán).`}
+      </Text>
+      {duocThem() && (
+        <TouchableOpacity onPress={duaVe0} style={{ alignSelf: 'flex-start', marginTop: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: '#fdecee', borderWidth: 1, borderColor: '#f5c2c7' }}>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: '#c82333' }}>Đưa phần âm về 0 con</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTuoi, danhSachKhu, danhSachChuongThit, userEmail, onDaGhi, setDongBoStatus, NutSuaXoa, choXepAm }) {
   const [hanhDong, setHanhDong] = useState(null); // thao tác đang mở (cửa sổ ô tạm ẩn, đóng thao tác thì quay lại)
   const [dongMo, setDongMo] = useState(null);
   const [tuanChon, setTuanChon] = useState(null);
@@ -389,6 +427,7 @@ export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTu
     if (String(d.tenKhu || '').trim() !== KHU_CHO_XEP) return { ten: `Luân chuyển tới ${d.tenKhu} - Ô ${d.tenChuong}`, mau: '#e65100', so: `−${Math.abs(so)}`, mauSo: '#c82333' };
     if (d.suKienHeoThit === 'BAN_HEO') return { ten: 'Bán heo', mau: '#28a745', so: `−${Math.abs(so)}`, mauSo: '#c82333' };
     if (d.suKienHeoThit === 'XOA_HEO') return { ten: 'Xóa heo', mau: '#6c757d', so: `−${Math.abs(so)}`, mauSo: '#c82333' };
+    if (d.suKienHeoThit === 'DIEU_CHINH') return { ten: 'Điều chỉnh sổ', mau: '#6c757d', so: so > 0 ? `+${so}` : `−${Math.abs(so)}`, mauSo: '#6c757d' };
     if (d.suKienHeoThit === 'HAO_HUT') return { ten: 'Hao hụt', mau: '#dc3545', so: `−${Math.abs(so)}`, mauSo: '#c82333' };
     return so > 0 ? { ten: 'Nhập heo', mau: '#007bff', so: `+${so}`, mauSo: '#1e7e34' } : { ten: 'Giảm', mau: '#6c757d', so: `−${Math.abs(so)}`, mauSo: '#c82333' };
   };
@@ -446,6 +485,7 @@ export default function OChoXepChuong({ visible, tuoiChon, onClose, choXepTheoTu
                 </TouchableOpacity>
               </View>
               <Text style={{ fontSize: 11, color: '#8a929a', marginTop: 4, marginBottom: 10 }}>Đây là số heo sau khi cai sữa, chưa được xếp vào chuồng nào. Nếu bạn muốn quản lý theo từng ô chuồng, hãy bấm tạo ô chuồng.</Text>
+              <CanhBaoChoXepAm choXepAm={choXepAm} userEmail={userEmail} onDaGhi={onDaGhi} />
 
               {tong === 0 ? (
                 <Text style={{ fontSize: 12, color: '#8a929a', marginBottom: 12 }}>Không có heo nào chưa sắp xếp chuồng.</Text>

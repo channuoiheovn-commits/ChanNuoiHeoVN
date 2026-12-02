@@ -212,6 +212,7 @@ export const tinhBaoCaoHeo = ({ danhSachLichSu, danhSachMaTai, danhSachChuongThi
     giaiDoan6: String(tong(21, 25)), giaiDoan7: String(tong(26, 30)),
     nguon: { theoMe, choXep: tongChoXep, daXep: tongDaXep },
     choXepTheoTuoi,
+    choXepTho: { ...choXep }, // số Ô chưa xếp theo tuần TRƯỚC khi chặn âm (để phát hiện ô bị âm)
     canhBao: goc.canhBao,
   };
   for (let w = 5; w <= 30; w++) { kq[`t${w}`] = String(baoCao[w]); kq[`${w} Tuần`] = String(baoCao[w]); }
@@ -223,6 +224,36 @@ export const tinhBaoCaoHeo = ({ danhSachLichSu, danhSachMaTai, danhSachChuongThi
   return kq;
 };
 
+
+// ========================================================
+// 🛡 RÀO CHẶN SỐ ÂM Ở Ô HEO CHƯA SẮP XẾP CHUỒNG
+// Ô này = heo cai sữa (tính từ sổ nái) + nhập đàn − bán / hao / xóa − heo đã xếp xuống ô chuồng.
+// Tính báo cáo 2 lần (trước và sau khi sửa / xóa) để biết CHÍNH XÁC tuần nào sẽ âm bao nhiêu con.
+// ========================================================
+let nguonBaoCao = null; // App.js cập nhật mỗi khi dữ liệu đổi
+export const datNguonBaoCao = (n) => { nguonBaoCao = n; };
+// Tuần nào ô chưa xếp sẽ âm (và âm thêm so với trước): [{ tuan, sau, truoc }]
+export const tuanChoXepBiAm = (truoc, sau) => {
+  const ds = [];
+  for (let w = 2; w <= 30; w++) {
+    const a = Number(truoc && truoc.choXepTho ? truoc.choXepTho[w] : 0) || 0;
+    const b = Number(sau && sau.choXepTho ? sau.choXepTho[w] : 0) || 0;
+    if (b < 0 && b < a) ds.push({ tuan: w, sau: b, truoc: a });
+  }
+  return ds;
+};
+// Thử áp 1 thay đổi (danh sách sự kiện nái mới / sổ ô chuồng mới) rồi xem ô chưa xếp có bị âm không
+export const thuDoiChoXep = ({ danhSachLichSu, danhSachChuongThit } = {}) => {
+  if (!nguonBaoCao) return [];
+  const truoc = tinhBaoCaoHeo(nguonBaoCao);
+  const sau = tinhBaoCaoHeo({
+    ...nguonBaoCao,
+    ...(danhSachLichSu ? { danhSachLichSu } : {}),
+    ...(danhSachChuongThit ? { danhSachChuongThit } : {}),
+  });
+  return tuanChoXepBiAm(truoc, sau);
+};
+export const chuTuanAm = (ds) => ds.map((x) => `${Math.abs(x.sau)} con tuần ${x.tuan}`).join(', ');
 
 // ========================================================
 // 📜 LỊCH SỬ CÁC LỨA ĐÃ ĐẺ CỦA 1 NÁI — lấy thẳng từ nhật ký nhập liệu (không cần Google Sheet)
