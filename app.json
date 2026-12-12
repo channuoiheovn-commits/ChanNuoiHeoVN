@@ -9,7 +9,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.channuoiheovn.appnhapheo",
-      "buildNumber": "19",
+      "buildNumber": "20",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -20,7 +20,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.channuoiheovn.appnhapheo",
-      "versionCode": 13
+      "versionCode": 14
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -40,7 +40,8 @@
           "photosPermission": "PigVN cần truy cập ảnh để chủ trại chọn ảnh có sẵn (phiếu cân, hóa đơn...) đính kèm vào sự kiện.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "./withCameraKhongBatBuoc"
     ],
     "owner": "channuoiheo"
   }
