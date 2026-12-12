@@ -7,8 +7,10 @@
 // Quyền: chủ trại mọi dòng; kỹ thuật dòng của mình trong 24 giờ; công nhân không có nút.
 // ========================================================
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
-import { suaDong, xoaDong, suaNhieuDong, xoaNhieuDong } from './chuongThitService';
+import { View, TouchableOpacity, Modal, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
+import { suaDong, xoaDong, suaNhieuDong, xoaNhieuDong, tenChuongHien } from './chuongThitService';
+import { xoaAnhTrenKho, KhungSuaAnh, coDoiAnh, chotAnhSauSua } from './AnhChup';
 import { duocSuaXoa, chanNeuKhongDuQuyen } from './nguoiNhap';
 import OKg, { docKg } from './OKg'; // ⚖️ sửa tổng kg khi bán / nhập heo mua ngoài
 import ChonNgay from './ChonNgay';
@@ -48,7 +50,7 @@ const baoBiAm = (cacO, laXoa) => {
   const o = cacO[0];
   Alert.alert(
     laXoa ? 'Không xóa được dòng này' : 'Không sửa được số này',
-    `Ô ${o.chuong} hiện còn ${Math.max(0, o.truoc)} con. ${laXoa ? 'Xóa' : 'Sửa'} dòng này sẽ làm ô bị âm ${Math.abs(o.sau)} con, vì một phần heo của dòng này đã được bán / chuyển / hao hụt.\n\nHãy xóa (hoặc sửa) các dòng bán, chuyển, hao hụt phía sau trước, rồi mới ${laXoa ? 'xóa' : 'sửa'} dòng này.`
+    `${tenChuongHien(o.chuong)} hiện còn ${Math.max(0, o.truoc)} con. ${laXoa ? 'Xóa' : 'Sửa'} dòng này sẽ làm ô bị âm ${Math.abs(o.sau)} con, vì một phần heo của dòng này đã được bán / chuyển / hao hụt.\n\nHãy xóa (hoặc sửa) các dòng bán, chuyển, hao hụt phía sau trước, rồi mới ${laXoa ? 'xóa' : 'sửa'} dòng này.`
   );
 };
 
@@ -90,6 +92,8 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
   const [kg, setKg] = useState('');
   const [ngay, setNgay] = useState('');
   const [dangLuu, setDangLuu] = useState(false);
+  const [anhCu, setAnhCu] = useState([]);   // 📷 ảnh đã lưu còn giữ
+  const [anhMoi, setAnhMoi] = useState([]); // 📷 ảnh chụp thêm
   const [dau, setDau] = useState(1); // dòng điều chỉnh sổ: +1 cộng / -1 trừ
 
   if (!log || !log.id || !duocSuaXoa(log)) return null;
@@ -102,7 +106,8 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
   // Dòng có kg: bán heo, hoặc nhập heo mua ngoài (không phải heo từ Chờ xếp)
   // ⚖️ Dòng 'Điều chỉnh sổ' (đưa số âm về 0): cho khách tự sửa / xóa theo ý, kể cả đổi cộng ↔ trừ, không chặn âm
   const laDieuChinh = log.suKienHeoThit === 'DIEU_CHINH';
-  const laMocLua = log.suKienHeoThit === 'LUA_MOI'; // 🏁 mốc lứa mới (0 con): chỉ cho xóa
+  const laMocLua = log.suKienHeoThit === 'LUA_MOI';
+  const coAnh = log.suKienHeoThit === 'HAO_HUT' || (Array.isArray(log.anh) && log.anh.length > 0); // 📷 dòng hao hụt / dòng đã có ảnh // 🏁 mốc lứa mới (0 con): chỉ cho xóa
   const coKg = !laCam && (log.suKienHeoThit === 'BAN_HEO' || (log.suKienHeoThit === 'NHAP_HEO' && log.nguon !== 'CHO_XEP' && Number(log.soCon) > 0));
 
   const capNhatState = (ham) => { if (typeof setDanhSachChuongThit === 'function') setDanhSachChuongThit((prev) => ham(Array.isArray(prev) ? prev : [])); };
@@ -114,6 +119,7 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
     setKg(Number(log.tongKg) > 0 ? String(log.tongKg) : '');
     setNgay(String(log.ngayNhapChuong || ''));
     setDau(Number(log.soCon) < 0 ? -1 : 1);
+    setAnhCu(Array.isArray(log.anh) ? log.anh : []); setAnhMoi([]);
     setMoSua(true);
   };
 
@@ -140,6 +146,12 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
       const thayDoi = laCam
         ? { [truongVatTu]: n, ghiChu, ...theoNgay }
         : { soCon: soMoi, ghiChu, ...(coKg ? { tongKg: docKg(kg) } : {}), ...theoNgay };
+      // 📷 Ảnh: gửi ảnh chụp thêm + xóa ảnh bị bỏ. Mạng lỗi -> vẫn lưu phần sửa, giữ nguyên ảnh cũ
+      let loiAnh = false;
+      if (coAnh && coDoiAnh(log.anh, anhCu, anhMoi)) {
+        try { thayDoi.anh = await chotAnhSauSua({ anhGoc: log.anh, anhCuGiuLai: anhCu, anhMoi, loai: 'hao_heo_thit' }); }
+        catch (e) { loiAnh = true; }
+      }
       const thayDoiCap = dongCap ? {
         soCon: Number(dongCap.soCon) < 0 ? -n : n,
         // Luân chuyển: 2 dòng luôn cùng ngày
@@ -152,6 +164,7 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
       setDangLuu(false);
       if (typeof setDongBoStatus === 'function') setDongBoStatus('✅ Đã sửa nhật ký');
       setMoSua(false);
+      if (loiAnh) setTimeout(() => Alert.alert('Chưa gửi được ảnh', 'Sửa đổi đã lưu, nhưng ảnh chụp thêm chưa gửi lên được (mạng yếu). Ảnh cũ vẫn giữ nguyên.'), 600);
     } catch (e) {
       setDangLuu(false);
       Alert.alert('Lỗi', 'Không sửa được, vui lòng kiểm tra mạng và thử lại.');
@@ -187,6 +200,7 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
               // Cặp luân chuyển: xóa 2 dòng trong 1 lần ghi -> hoặc cả 2 cùng mất, hoặc không dòng nào
               if (dongCap) await xoaNhieuDong([log.id, dongCap.id]);
               else await xoaDong(log.id);
+              xoaAnhTrenKho(log.anh); // 📷 xóa luôn ảnh chụp kèm (nếu có), lỗi bỏ qua
               capNhatState((ds) => ds.filter((d) => d.id !== log.id && (!dongCap || d.id !== dongCap.id)));
               if (typeof setDongBoStatus === 'function') setDongBoStatus('✅ Đã xóa');
             } catch (e) {
@@ -212,7 +226,7 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
           <View style={{ backgroundColor: '#ffffff', borderRadius: 14, padding: 16 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: '#1a1f23', marginBottom: 2 }}>Sửa nhật ký</Text>
             <Text style={{ fontSize: 11.5, color: '#8a929a', marginBottom: 12 }}>
-              {String(log.tenKhu || '').trim() === 'CHO_XEP' ? `Ô heo chưa sắp xếp chuồng · ${log.ngayNhapChuong}` : `${log.tenKhu} - Ô ${log.tenChuong} · ${log.ngayNhapChuong}`}{!laCam ? ` · ${log.tuanTuoi} tuần` : ''}
+              {String(log.tenKhu || '').trim() === 'CHO_XEP' ? `Ô heo chưa sắp xếp chuồng · ${log.ngayNhapChuong}` : `${log.tenKhu} - ${tenChuongHien(log.tenChuong)} · ${log.ngayNhapChuong}`}{!laCam ? ` · ${log.tuanTuoi} tuần` : ''}
               {dongCap ? `\nDòng luân chuyển: ô ${dongCap.tenChuong} sẽ được sửa cùng.` : ''}
             </Text>
 
@@ -243,7 +257,8 @@ export default function NutSuaXoaNhatKy({ log, loai = 'QUAN_SO', danhSachChuongT
 
             <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 4 }}>Ghi chú:</Text>
             <TextInput value={ghiChu} onChangeText={setGhiChu} multiline
-              style={{ minHeight: 44, borderWidth: 1, borderColor: '#ced4da', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, color: '#111111', marginBottom: 14 }} />
+              style={{ minHeight: 44, borderWidth: 1, borderColor: '#ced4da', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, color: '#111111', marginBottom: coAnh ? 4 : 14 }} />
+            {coAnh && <View style={{ marginBottom: 12 }}><KhungSuaAnh anhCu={anhCu} setAnhCu={setAnhCu} anhMoi={anhMoi} setAnhMoi={setAnhMoi} mau="#dc3545" /></View>}
 
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity onPress={() => setMoSua(false)} disabled={dangLuu}

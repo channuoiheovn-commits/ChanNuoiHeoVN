@@ -1,16 +1,15 @@
 import React from 'react';
-import { 
-  Modal, 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  ScrollView, 
-  KeyboardAvoidingView, 
+import {
+  Modal,
+  View,
+  TouchableOpacity,
+  ScrollView,
+  KeyboardAvoidingView,
   Platform,
   Button,
-  Alert
+  Alert,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 const EditSowModal = ({ 
   visible, 

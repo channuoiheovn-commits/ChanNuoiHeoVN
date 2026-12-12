@@ -1,5 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Modal, Alert, Animated, Easing, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, TouchableOpacity, ScrollView, Modal, Alert, Animated, Easing, KeyboardAvoidingView, Platform } from 'react-native';
+import { Text } from './ChuCoDinh';
+import { useChieuCaoBanPhim } from './BanPhim'; // ⌨️ // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { layNoiCoHeoTheoTuan, ModalThaoTacHeo, OTuanChoXep, layDanhSachKhu } from './ChoXepChuong';
 import { tuoiDongChuong } from './SoHeoThit'; // 📍 heo của 1 tuần tuổi đang nằm ở đâu
 import FarmMapSubTab from './FarmMapSubTab';
@@ -13,6 +15,7 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
   userEmail, 
   setDongBoStatus,
   cauHinhVacXinLoc, nutCapNhat }) => {
+  const banPhim = useChieuCaoBanPhim(); // ⌨️ (phải đứng TRƯỚC dòng return null bên dưới, nếu không React báo lỗi)
   if (currentTab !== 'heo_thit') return null;
   const [tuanChon, setTuanChon] = useState(null); // { tuoi, tong } ô tuần đang chạm: xem heo tuần đó nằm ở đâu
   // 🎞 Hiệu ứng cửa sổ tuần: nền mờ dần + khung nổi nhẹ lên (phóng 0.94 -> 1). Lúc đóng giữ nguyên nội dung tới khi mờ hẳn, không bị nháy khung trống.
@@ -121,7 +124,7 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
       {/* Bán / Hao hụt: bước 1 chọn tuần tuổi, bước 2 chọn lấy heo ở đâu + số con (cùng 1 cửa sổ, không mở chồng) */}
       <Modal visible={thaoTacNhanh === 'BAN_HEO' || thaoTacNhanh === 'HAO_HUT'} transparent animationType="fade" onRequestClose={() => setThaoTacNhanh(null)}>
         {/* ⌨️ Neo phía trên, không canh giữa -> bật / tắt bàn phím không bị nhảy */}
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 16, paddingTop: Platform.OS === 'ios' ? 60 : 30, paddingBottom: 16 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 16, paddingTop: Platform.OS === 'ios' ? 60 : 30, paddingBottom: 16 + banPhim }}>
           {tuanNhanh ? (
             <View style={{ flexShrink: 1 }}>
               <TouchableOpacity onPress={() => setTuanNhanh(null)} style={{ alignSelf: 'flex-start', backgroundColor: '#ffffff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, marginBottom: 8 }}>

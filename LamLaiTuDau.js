@@ -4,7 +4,8 @@
 // định mức cám, sơ đồ trại, các ô chuồng đã tạo (ô vẫn còn, chỉ trống heo).
 // ========================================================
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, TouchableOpacity, Alert } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 const PHAN = [
   { ma: 'nhatKy', ten: 'Nhật ký Nhập liệu', phu: 'Phối, đẻ, cai sữa, thải… kèm hao hụt, cộng/tách, việc chuồng đẻ. Nếu giữ Sổ mã tai, mọi nái sẽ về "Chờ phối".' },

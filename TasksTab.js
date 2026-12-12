@@ -1,18 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  ScrollView, 
-  TextInput, 
+import {
+  View,
+  TouchableOpacity,
+  ScrollView,
   Alert,
   Modal,
   KeyboardAvoidingView,
-  Platform
+  Platform,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 // BẢNG CHỌN LỊCH TRỰC QUAN ĐỒNG BỘ TRẠI
 import DateTimePickerModal from "react-native-modal-datetime-picker";
+import { KhungSuaAnh, HangAnh, xoaAnhTrenKho, coDoiAnh, chotAnhSauSua } from './AnhChup'; // 📷 ảnh chụp kèm sổ tay
+import { db } from './FirebaseConfig';
+import { doc, setDoc } from 'firebase/firestore';
 import { duocSuaXoa, chanNeuKhongDuQuyen, NhanNguoiNhap } from './nguoiNhap'; // 🔐 quyền + ✍️ người tạo
 
 // 🗑 Hỏi lại trước khi xóa (lịch vắc xin / sổ tay cá nhân) — tránh lỡ tay bấm nhầm
@@ -68,6 +70,8 @@ const [hienLichTrongModal, setHienLichTrongModal] = useState(false);
   const [ngayTiemTruocLocal, setNgayTiemTruocLocal] = useState("");
   const [isLichDatePickerVisible, setIsLichDatePickerVisible] = useState(false);
   const [editingSoTayId, setEditingSoTayId] = useState(null); 
+  const [anhCuSoTay, setAnhCuSoTay] = useState([]); // 📷 ảnh đã lưu còn giữ (khi sửa)
+  const [anhSoTay, setAnhSoTay] = useState([]); // 📷 ảnh chụp kèm ghi chú sổ tay (không bắt buộc)
 
   const moBangChonLich = () => { setIsLichDatePickerVisible(true); };
   const dongBangChonLich = () => { setIsLichDatePickerVisible(false); };
@@ -122,7 +126,7 @@ const [hienLichTrongModal, setHienLichTrongModal] = useState(false);
             {/* KHAY LỊCH PHẲNG TRỰC QUAN CỦA BẠN */}
             {hienLichTrongModal && (
               <View style={{ borderWidth: 1, borderColor: '#ffd3b6', borderRadius: 8, backgroundColor: '#ffffff', padding: 4, marginBottom: 10, overflow: 'hidden' }}>
-                <DateTimePickerModal
+                <DateTimePickerModal maximumDate={new Date()} /* 🚫 không chọn ngày tương lai */
                   isVisible={hienLichTrongModal}
                   mode="date"
                   display="inline" 
@@ -746,7 +750,7 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
                 <Text style={{ fontSize: 11, fontWeight: '700', color: '#e65100', marginBottom: 8 }}>📢 CẤU HÌNH NHẮC LỊCH ĐỊNH KỲ TỔNG ĐÀN:</Text>
                 <Text style={{ fontSize: 11, fontWeight: '600', color: '#666666', marginBottom: 4 }}>Ngày tiêm cũ của trại (Bấm chọn):</Text>
                 <TouchableOpacity activeOpacity={0.7} onPress={() => { const { Keyboard } = require('react-native'); Keyboard.dismiss(); setIsLichDatePickerVisible(!isLichDatePickerVisible); }} style={{ height: 42, borderWidth: 1, borderColor: '#ffd3b6', borderRadius: 6, backgroundColor: '#ffffff', paddingHorizontal: 12, marginBottom: 10, justifyContent: 'center' }}><Text style={{ color: ngayTiemTruocLocal ? '#111111' : '#888888', fontSize: 13 }}>{ngayTiemTruocLocal ? `📅 Ngày tiêm cũ: ${ngayTiemTruocLocal}` : "Mở bảng chọn ngày tiêm mũi cũ..."}</Text></TouchableOpacity>
-                {isLichDatePickerVisible && ( <View style={{ borderWidth: 1, borderColor: '#ffd3b6', borderRadius: 8, backgroundColor: '#ffffff', padding: 4, marginBottom: 10, overflow: 'hidden' }}><DateTimePickerModal isVisible={isLichDatePickerVisible} mode="date" display="inline" onConfirm={(date) => { setIsLichDatePickerVisible(false); if (date) { const dd = String(date.getDate()).padStart(2, '0'); const mm = String(date.getMonth() + 1).padStart(2, '0'); const yyyy = date.getFullYear(); setTimeout(() => { setNgayTiemTruocLocal(`${dd}/${mm}/${yyyy}`); }, 80); } }} onCancel={() => setIsLichDatePickerVisible(false)} locale="vi" confirmTextConfirm="Xác nhận" cancelText="Hủy" /></View> )}
+                {isLichDatePickerVisible && ( <View style={{ borderWidth: 1, borderColor: '#ffd3b6', borderRadius: 8, backgroundColor: '#ffffff', padding: 4, marginBottom: 10, overflow: 'hidden' }}><DateTimePickerModal maximumDate={new Date()} /* 🚫 không cho chọn ngày tương lai */ isVisible={isLichDatePickerVisible} mode="date" display="inline" onConfirm={(date) => { setIsLichDatePickerVisible(false); if (date) { const dd = String(date.getDate()).padStart(2, '0'); const mm = String(date.getMonth() + 1).padStart(2, '0'); const yyyy = date.getFullYear(); setTimeout(() => { setNgayTiemTruocLocal(`${dd}/${mm}/${yyyy}`); }, 80); } }} onCancel={() => setIsLichDatePickerVisible(false)} locale="vi" confirmTextConfirm="Xác nhận" cancelText="Hủy" /></View> )}
                 <Text style={{ fontSize: 11, fontWeight: '600', color: '#666666', marginBottom: 4 }}>Khoảng cách chu kỳ nhắc lại (Số ngày):</Text>
                 <TextInput style={{ height: 40, borderWidth: 1, borderColor: '#dee2e6', borderRadius: 6, backgroundColor: '#ffffff', paddingHorizontal: 10, color: '#111111' }} value={inputDays} onChangeText={(txt) => setInputDays(txt.replace(/[^0-9]/g, ''))} placeholder="Ví dụ: 90 ngày (3 tháng)" keyboardType="number-pad" placeholderTextColor="#888888" />
               </View>
@@ -1022,6 +1026,10 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
                   placeholder="Chăm Sóc, Cám, Thuốc, Khác..." 
                   placeholderTextColor="#888888" 
                 />
+                {/* 📷 Ảnh chụp kèm (tối đa 3 ảnh / ghi chú). Khi sửa: xóa ảnh cũ / chụp thêm */}
+                <View style={{ marginTop: -6, marginBottom: 10 }}>
+                  <KhungSuaAnh anhCu={editingSoTayId ? anhCuSoTay : []} setAnhCu={setAnhCuSoTay} anhMoi={anhSoTay} setAnhMoi={setAnhSoTay} mau="#e65100" />
+                </View>
                 {/* 🎯 KHỐI NÚT BẤM ĐỒNG BỘ MỚI: TỰ ĐỘNG CHÈN NÚT HỦY KHI ĐANG TRONG CHẾ ĐỘ SỬA */}
                 <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
                   
@@ -1034,6 +1042,7 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
                         setInputName(""); 
                         setGhiChuVacXinInput(""); 
                         setInputDays("");
+                        setAnhSoTay([]);
                         setEditingSoTayId(null);
                         setHienLichTrongModal(false); // Đóng sập khay nhập liệu lại cho gọn app
                       }}
@@ -1063,10 +1072,18 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
                           danhMuc: inputDays.trim() || "Chung",
                           trangThai: "Mới"
                         });
+                        // 📷 Ảnh tải lên sau, rồi gắn vào ghi chú (không bắt khách chờ)
+                        const anhGocST = editingSoTayId ? (((Array.isArray(danhSachSoTay) ? danhSachSoTay : []).find(i => i && i.id === editingSoTayId) || {}).anh || []) : [];
+                        const anhCuGiuST = editingSoTayId ? anhCuSoTay : [];
+                        if (coDoiAnh(anhGocST, anhCuGiuST, anhSoTay)) {
+                          chotAnhSauSua({ anhGoc: anhGocST, anhCuGiuLai: anhCuGiuST, anhMoi: anhSoTay, loai: 'so_tay' })
+                            .then((anh) => setDoc(doc(db, 'So_Tay_Ca_Nhan', String(idHienTaiST)), { anh }, { merge: true }))
+                            .catch(() => Alert.alert('Chưa gửi được ảnh', 'Ghi chú đã lưu, nhưng ảnh chưa gửi lên được (mạng yếu hoặc chưa bật lưu ảnh).'));
+                        }
                         Alert.alert("Thành công", editingSoTayId ? "Đã cập nhật ghi chú!" : "Đã thêm ghi chú!");
                       }
                       
-                      setInputName(""); setGhiChuVacXinInput(""); setInputDays("");
+                      setInputName(""); setGhiChuVacXinInput(""); setInputDays(""); setAnhSoTay([]);
                       setEditingSoTayId(null);
                       setHienLichTrongModal(false);
                     }}
@@ -1100,6 +1117,7 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
         </View>
       </View>
       <Text style={{ fontSize: 12, color: '#444444', marginBottom: item.nguoiNhap ? 2 : 8 }}>{item.noiDung || ""}</Text>
+      {Array.isArray(item.anh) && item.anh.length ? <View style={{ marginTop: -2, marginBottom: 6 }}><HangAnh anh={item.anh} co={44} /></View> : null}
       <NhanNguoiNhap item={item} nhan="Người tạo" style={{ marginTop: 0, marginBottom: 8 }} />
      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 0.5, borderTopColor: '#f1f2f6', paddingTop: 6 }}>
         <Text style={{ fontSize: 10, color: '#888888' }}>📅 Ngày tạo: {item.ngayTao || "---"}</Text>
@@ -1111,6 +1129,7 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
               if (typeof setInputName === 'function') setInputName(item.tieuDe || ""); // Đẩy tiêu đề cũ lên ô gõ chữ
               setGhiChuVacXinInput(item.noiDung || ""); // Đẩy nội dung cũ lên ô gõ chữ
               setInputDays(item.danhMuc || "");         // Đẩy phân loại cũ lên ô gõ chữ
+              setAnhCuSoTay(Array.isArray(item.anh) ? item.anh : []); setAnhSoTay([]); // 📷 nạp ảnh đã lưu
               setHienLichTrongModal(true);              // Ép bung mở khay nhập liệu ra lập tức để sửa số liệu
             }} 
             style={{ paddingHorizontal: 10, paddingVertical: 4, backgroundColor: '#fff3cd', borderRadius: 4, borderWidth: 0.5, borderColor: '#ffeeba' }}
@@ -1122,6 +1141,7 @@ const mangVacXinCauHinh = cauHinhVacXinLoc || danhSachCauHinhVacXin || [];
             onPress={() => hoiTruocKhiXoa(item.tenNhiemVu || 'ghi chú này', () => {
               if (typeof xuLyMangCauHinhVacXin === 'function') {
                 xuLyMangCauHinhVacXin("delete_sotay", { id: item.id });
+                xoaAnhTrenKho(item.anh); // 📷 xóa luôn ảnh chụp kèm
                 if (editingSoTayId === item.id) { // Nếu lỡ tay xóa đúng con đang mở sửa, dọn sạch form nhập liệu luôn
                   setInputName(""); setGhiChuVacXinInput(""); setInputDays(""); setEditingSoTayId(null);
                 }

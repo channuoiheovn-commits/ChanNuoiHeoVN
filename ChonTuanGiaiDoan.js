@@ -12,7 +12,8 @@
 //   mau        : màu nhấn của thao tác
 // ========================================================
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 export const GIAI_DOAN_TUAN = [
   { ma: 'gd2', ten: 'Cai Sữa', phu: '2 – 4 tuần', tu: 2, den: 4 },

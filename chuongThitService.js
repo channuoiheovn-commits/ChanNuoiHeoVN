@@ -15,6 +15,19 @@ import { dauTao, dauSua, boDauTao } from './nguoiNhap'; // ✍️ Dấu ai nhậ
 
 export const TEN_COLLECTION_CHUONG_THIT = 'Chuong_Thit';
 
+// 🏷 Tên chuồng để HIỂN THỊ: tên do khách đặt có sẵn chữ ("Ô 6", "Chuồng 6", "Dãy A") thì giữ nguyên;
+// tên chỉ có số (dữ liệu cũ, VD "6") thì hiện "Chuồng 6". Lưu trên máy chủ vẫn là đúng tên gốc.
+export const tenChuongHien = (t) => {
+  const x = String(t === undefined || t === null ? '' : t).trim();
+  if (!x) return '';
+  return /^\d/.test(x) ? `Chuồng ${x}` : x;
+};
+// Ghép tiền tố khách chọn (Ô / Chuồng) với tên gõ vào, bỏ tiền tố trùng nếu khách đã tự gõ ("Chuồng 6")
+export const ghepTenChuong = (tienTo, ten) => {
+  const goc = String(ten || '').trim().replace(/^(ô|o|chuồng|chuong)\s*/i, '').trim();
+  return tienTo ? `${tienTo} ${goc}`.trim() : goc;
+};
+
 // ID có thể sắp xếp theo thời gian (màn hình lịch sử đang sắp xếp theo id, dòng mới nhất lên đầu).
 // Luôn tăng dần trên cùng 1 máy, đuôi ngẫu nhiên để 2 máy không bao giờ trùng nhau.
 let msCuoiCung = 0;
@@ -46,6 +59,7 @@ export const taoDongSoCai = (d) => ({
   ...(d.tinhBaoCao ? { tinhBaoCao: true } : {}), // 📊 Nhập / bán / hao hụt thật -> đổi báo cáo theo tuần tuổi
   ...(so(d.tongKg) > 0 ? { tongKg: so(d.tongKg) } : {}), // ⚖️ tổng kg khi bán / nhập heo mua ngoài (không bắt buộc)
   ...(d.maLuanChuyen ? { maLuanChuyen: chuoi(d.maLuanChuyen) } : {}),
+  ...(Array.isArray(d.anh) && d.anh.length ? { anh: d.anh } : {}), // 📷 ảnh chụp kèm (hao hụt): [{ url, path, luc, nguoi }]
   luongMoi: true, // 🆕 dòng ghi từ bản 5.1 (tab Đàn Heo). Dòng không có nhãn này = dữ liệu bản cũ
   ...(d.maDoiChieu ? { maDoiChieu: chuoi(d.maDoiChieu) } : {}), // 🔗 cặp dòng đối chiếu heo cũ (bỏ gắn = xóa cả cặp) // 🔗 2 dòng của cùng 1 lần luân chuyển dùng chung mã này
 });

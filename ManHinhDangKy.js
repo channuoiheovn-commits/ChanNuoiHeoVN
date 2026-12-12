@@ -8,9 +8,16 @@
 // ========================================================
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert,
-  KeyboardAvoidingView, ScrollView, Platform, StyleSheet,
+  View,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  ScrollView,
+  Platform,
+  StyleSheet,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { createUserWithEmailAndPassword, sendEmailVerification, signOut, updateProfile } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { auth, functions } from './FirebaseConfig';

@@ -4,7 +4,8 @@
 // value / onChange dùng chuỗi dd/mm/yyyy như phần còn lại của app.
 // ========================================================
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { formatVNDate, parseToDateObject } from './DateUtils';
 
@@ -33,7 +34,7 @@ export default function ChonNgay({ value, onChange, mau = '#e65100', nhan = 'Ng�
         mode="date"
         display="inline"
         locale="vi"
-        date={parseToDateObject(ngay) || new Date()}
+        date={choPhepTuongLai ? (parseToDateObject(ngay) || new Date()) : new Date(Math.min((parseToDateObject(ngay) || new Date()).getTime(), Date.now()))}
         maximumDate={choPhepTuongLai ? undefined : new Date()}
         onConfirm={(d) => { setMoLich(false); onChange(formatVNDate(d)); }}
         onCancel={() => setMoLich(false)}

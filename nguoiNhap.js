@@ -7,7 +7,8 @@
 // Lưu ý: KHÔNG dùng tên thoiGianNhap vì trường đó đang là chuỗi giờ nhập, robot ghi lên Sheet.
 // ========================================================
 import React from 'react';
-import { Text, Alert } from 'react-native';
+import { Alert } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { serverTimestamp } from 'firebase/firestore';
 import { auth } from './FirebaseConfig';
 
@@ -29,6 +30,9 @@ const layNguoiDangThaoTac = () => {
   }
   return { ma: 'CHU', ten: 'Chủ trại', maTrai: phienHienTai ? phienHienTai.maTrai : null };
 };
+
+// 📷 Mã trại + mã người đang thao tác (dùng cho thư mục ảnh trên Firebase Storage)
+export const layNguoiVaTrai = () => { const n = layNguoiDangThaoTac(); return { maTrai: n.maTrai || null, ma: n.ma || 'CHU' }; };
 
 // Dấu cho bản ghi MỚI
 export const dauTao = () => {

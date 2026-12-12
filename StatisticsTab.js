@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Modal, Animated, Easing, Platform } from 'react-native';
+import { View, TouchableOpacity, ScrollView, Modal, Animated, Easing, Platform } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import ThongKeSinhSan from './ThongKeSinhSan'; // 🐖 Chỉ số sinh sản theo kỳ
 import KhoiDuKienCam from './DuKienCam'; // 🌾 Dự kiến cám theo định mức của trại
 

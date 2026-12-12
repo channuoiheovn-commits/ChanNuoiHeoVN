@@ -4,7 +4,8 @@
 // Mã đã có trong sổ (kể cả nái thải) tự bỏ qua, báo đỏ ở phần xem trước.
 // ========================================================
 import React, { useState, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
+import { View, TouchableOpacity, Modal, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 export const TOI_DA_MOT_LAN = 500;
 

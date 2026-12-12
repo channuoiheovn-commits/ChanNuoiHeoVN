@@ -4,7 +4,9 @@
 // - Dữ liệu nằm trong dòng ổ ở Viec_Chuong_De (xem useViecChuongDe trong ViecChuongDe.js)
 // ========================================================
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Modal, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { KhungChupAnh, HangAnh, taiAnhLen } from './AnhChup'; // 📷 ảnh chụp kèm hao hụt heo con
+import { View, TouchableOpacity, Modal, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import ChonNgay from './ChonNgay';
 import { formatVNDate, parseToDateObject } from './DateUtils';
 
@@ -97,13 +99,24 @@ export function ModalNhapHao({ du, nai, onClose, nhung }) {
   const [lyDo, setLyDo] = useState('');
   const [ngay, setNgay] = useState(formatVNDate(new Date()));
   const [ghiChu, setGhiChu] = useState('');
+  const [anhCho, setAnhCho] = useState([]); // 📷 ảnh chụp (không bắt buộc)
+  const [dangLuu, setDangLuu] = useState(false);
   if (!nai) return null;
   const s = du.soConCuaO(nai);
-  const luu = () => {
+  const luu = async () => {
+    if (dangLuu) return;
     if (!lyDo) return Alert.alert('Thiếu lý do', 'Vui lòng chọn lý do hao hụt.');
     if (soCon > s.conLai) return Alert.alert('Quá số heo', `Ổ này hiện chỉ còn ${s.conLai} con.`);
-    du.ghiHaoHut(nai, { soCon, lyDo, ghiChu, ngay: parseToDateObject(ngay) || new Date() });
+    let anh = [];
+    let loiAnh = false;
+    if (anhCho.length) {
+      setDangLuu(true);
+      try { anh = await taiAnhLen(anhCho, 'hao_heo_con'); } catch (e) { loiAnh = true; }
+      setDangLuu(false);
+    }
+    du.ghiHaoHut(nai, { soCon, lyDo, ghiChu, ngay: parseToDateObject(ngay) || new Date(), anh });
     onClose();
+    if (loiAnh) setTimeout(() => Alert.alert('Chưa gửi được ảnh', 'Hao hụt đã lưu, nhưng ảnh chưa gửi lên được (mạng yếu hoặc chưa bật lưu ảnh).'), 900);
   };
   return (
     <KhungModal nhung={nhung} tieuDe={`Hao hụt heo con · ${nai.maTai}`} phu={`Đẻ ${formatVNDate(nai.ngayDe)} · hiện còn ${s.conLai} con`} onClose={onClose}>
@@ -120,7 +133,8 @@ export function ModalNhapHao({ du, nai, onClose, nhung }) {
       <View style={{ marginTop: 12 }}><ChonNgay value={ngay} onChange={setNgay} mau="#b42318" nhan="Ngày" /></View>
       <Text style={[nhanO, { marginTop: 0 }]}>Ghi chú (nếu có)</Text>
       <TextInput value={ghiChu} onChangeText={setGhiChu} placeholder="VD: đè lúc đêm, ổ đông con..." placeholderTextColor="#adb5bd" style={oGhiChu} multiline />
-      <NutCuoi onHuy={onClose} onLuu={luu} chuLuu={`Lưu hao hụt ${soCon} con`} />
+      <KhungChupAnh anh={anhCho} setAnh={setAnhCho} mau="#b42318" />
+      <NutCuoi onHuy={onClose} onLuu={luu} chuLuu={dangLuu ? 'Đang lưu ảnh...' : `Lưu hao hụt ${soCon} con`} />
     </KhungModal>
   );
 }
@@ -185,6 +199,7 @@ export function ModalChiTietHao({ du, nai, onClose, nhung }) {
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#b42318' }}>−{x.soCon} con · {x.lyDo}</Text>
             <Text style={{ fontSize: 11, color: '#5b625e' }}>{x.ngay}{x.nguoi ? ` · ${x.nguoi}` : ''}{x.ghiChu ? ` · ${x.ghiChu}` : ''}</Text>
+            <HangAnh anh={x.anh} co={36} />
           </View>
           <TouchableOpacity onPress={() => hoiXoa('Xóa hao hụt?', () => du.xoaHaoHut(nai, x.id))} style={{ paddingHorizontal: 10, paddingVertical: 8 }}>
             <Text style={{ color: '#b42318', fontWeight: '700', fontSize: 12 }}>Xóa</Text>

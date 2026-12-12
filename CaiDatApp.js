@@ -3,7 +3,8 @@
 // Hiện có: Cỡ chữ trong app. ChuCoDinh.js đọc cài đặt này để phóng / thu chữ toàn app.
 // ========================================================
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, ScrollView, Platform, ActivityIndicator, Alert, KeyboardAvoidingView } from 'react-native';
+import { View, TouchableOpacity, Modal, ScrollView, Platform, ActivityIndicator, Alert, KeyboardAvoidingView } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import PhanLamLaiTuDau from './LamLaiTuDau'; // 🔄 mở ngay trong màn Cài đặt

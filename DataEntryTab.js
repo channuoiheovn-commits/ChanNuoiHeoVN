@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, Text, TextInput, FlatList, TouchableOpacity, ScrollView, Alert, Platform, Modal, Dimensions } from 'react-native';
+import { View, FlatList, TouchableOpacity, ScrollView, Alert, Platform, Modal, Dimensions } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh';
+import { KhungChupAnh, HangAnh } from './AnhChup'; // 📷 // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { NhanNguoiNhap, NhanChiXem, duocThem, duocSuaXoa } from './nguoiNhap'; // ✍️ Hiện "Nhập bởi" + 🔐 quyền
 
@@ -32,6 +34,7 @@ const DataEntryTab = ({
   // Các hàm điều khiển Pop-up bổ trợ và hàm kết nối Cloud gốc
   setIsQuickAddModalVisible,
   handleSaveNew,
+  anhNhapLieu, setAnhNhapLieu, // 📷 ảnh chụp kèm sự kiện (không bắt buộc)
   handleEditClick,
   handleXemChiTietHeo,
   tinhNgayDuKienDe,
@@ -267,7 +270,7 @@ const refONhapInput = React.useRef(null);
                       })()}
                     </View>
                   )}
-                <DateTimePickerModal isVisible={isDatePickerVisible} date={(typeof parseToDateObject === 'function' && parseToDateObject(ngayHienThi)) || new Date()} mode="date" display="inline" locale="vi" onConfirm={(d) => { setNgayHienThi(formatVNDate(d)); setDatePickerVisibility(false); }} onCancel={() => setDatePickerVisibility(false)} confirmTextConfirm="Xác nhận" cancelText="Hủy" />
+                <DateTimePickerModal maximumDate={new Date()} /* 🚫 không cho chọn ngày tương lai */ isVisible={isDatePickerVisible} date={new Date(Math.min(((typeof parseToDateObject === 'function' && parseToDateObject(ngayHienThi)) || new Date()).getTime(), Date.now()))} mode="date" display="inline" locale="vi" onConfirm={(d) => { setNgayHienThi(formatVNDate(d)); setDatePickerVisibility(false); }} onCancel={() => setDatePickerVisibility(false)} confirmTextConfirm="Xác nhận" cancelText="Hủy" />
                 
                 <View style={{ marginBottom: 10, borderWidth: 1.2, borderColor: '#ffd3b6', borderRadius: 8, backgroundColor: '#ffffff', justifyContent: 'center', minHeight: 44 }}>
                   <View style={{ width: '100%' }}>
@@ -312,6 +315,10 @@ const refONhapInput = React.useRef(null);
                 )}
                 
                 <TextInput style={[styles.inputStandard, { color: '#111111', backgroundColor: '#ffffff', borderColor: '#ffd3b6', marginBottom: 10, height: 42, fontSize: 14, paddingVertical: 0 }]} placeholder="Nhập Ghi chú (nếu có)" placeholderTextColor="#888888" value={ghiChu} onChangeText={setGhiChu} />
+                {duocThem() && typeof setAnhNhapLieu === 'function' ? <View style={{ marginTop: -4, marginBottom: 8 }}>
+                  {suKien === 'Hình Ảnh' ? <Text style={{ fontSize: 11.5, color: '#0b6e99', marginBottom: 2 }}>📷 Chỉ lưu ảnh của nái vào nhật ký, không đổi trạng thái nái.</Text> : null}
+                  <KhungChupAnh anh={anhNhapLieu} setAnh={setAnhNhapLieu} mau="#e65100" />
+                </View> : null}
                 {duocThem() ? ( /* 🔐 Công nhân không thấy nút thêm */
                 <TouchableOpacity onPress={handleSaveNew} activeOpacity={0.5} style={{ backgroundColor: '#e65100', paddingVertical: 11, borderRadius: 8, alignItems: 'center', marginTop: 4 }}><Text style={{ color: '#ffffff', fontWeight: '900', fontSize: 14.5 }}>＋ Thêm Mới Nhật Ký</Text></TouchableOpacity>
                 ) : <NhanChiXem style={{ marginTop: 4, marginBottom: 0 }} />}
@@ -543,6 +550,7 @@ const refONhapInput = React.useRef(null);
                 )}
 
                 {!!item.ghiChu && <Text style={{ fontSize: 12, color: '#e65100', fontStyle: 'italic', marginTop: 2 }}>📌 Ghi chú: {String(item.ghiChu)}</Text>}
+                <HangAnh anh={item.anh} co={38} />
                 <NhanNguoiNhap item={item} />
               </View>
 

@@ -18,7 +18,8 @@
 //    - Heo lớn dần mỗi ngày nên định mức tự tăng; quá "tuần xuất bán" thì thôi tính
 // ========================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, TouchableOpacity, Modal, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './FirebaseConfig';
 import { parseToDateObject } from './DateUtils';
@@ -281,7 +282,8 @@ const MAU = {
 };
 
 // Một nhóm cám: số bao (to) ở trên, số kg (nhỏ) ở dưới
-const DongNhom = ({ ten, mau, kg, bao, chip }) => (
+// xapXi (Còn lại tháng / Tháng sau): chỉ ghi "~x bao", không ghi lẻ kg cho gọn
+const DongNhom = ({ ten, mau, kg, bao, chip, xapXi }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 0.5, borderTopColor: '#e9ecef' }}>
     <View style={{ flex: 1, paddingRight: 8 }}>
       <Text style={{ fontSize: 14, fontWeight: '700', color: '#1b1f1d' }}><Text style={{ color: mau }}>● </Text>{ten}</Text>
@@ -289,19 +291,19 @@ const DongNhom = ({ ten, mau, kg, bao, chip }) => (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
           {chip.map(([t, k]) => (
             <View key={t} style={{ backgroundColor: MAU.heo.chipNen, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginRight: 5, marginTop: 4 }}>
-              <Text style={{ fontSize: 11.5, color: MAU.heo.chipChu, fontWeight: '600' }}>{t} {baoVaKg(k, bao)}</Text>
+              <Text style={{ fontSize: 11.5, color: MAU.heo.chipChu, fontWeight: '600' }}>{t} {xapXi ? `~${soBao(k, bao)} bao` : baoVaKg(k, bao)}</Text>
             </View>
           ))}
         </View>
       ) : null}
     </View>
     <View style={{ alignItems: 'flex-end' }}>
-      {kg < (bao || 25) ? (
+      {kg < (bao || 25) && !xapXi ? (
         // Chưa đủ 1 bao: chỉ hiện số kg
         <Text style={{ fontSize: 16, fontWeight: '900', color: '#1b1f1d' }}>{kg < 10 ? kg.toFixed(1).replace('.', ',') : dinhDang(kg)} kg</Text>
       ) : (
         <>
-          <Text style={{ fontSize: 16, fontWeight: '900', color: '#1b1f1d' }}>{soBao(kg, bao)} bao</Text>
+          <Text style={{ fontSize: 16, fontWeight: '900', color: '#1b1f1d' }}>{xapXi ? '~' : ''}{soBao(kg, bao)} bao</Text>
           <Text style={{ fontSize: 11.5, color: '#8a929a' }}>{dinhDang(kg)} kg</Text>
         </>
       )}
@@ -681,9 +683,9 @@ export default function KhoiDuKienCam({ danhSachLichSu, danhSachMaTai, dataHeoTh
         </View>
       ) : null}
 
-      <DongNhom ten="Nái bầu" mau={MAU.nai.cham} kg={kq.nai.choPhoi + kq.nai.sauPhoi + kq.nai.mangThai + kq.nai.phatTrienThai} bao={bao} />
-      <DongNhom ten="Nái nuôi con" mau={MAU.nai.cham} kg={kq.nai.nuoi1 + kq.nai.nuoi2 + kq.nai.nuoi3} bao={bao} />
-      <DongNhom ten="Heo con và heo thịt" mau={MAU.heo.cham} kg={kq.tongHeo} bao={bao} chip={chipHeo} />
+      <DongNhom ten="Nái bầu" mau={MAU.nai.cham} kg={kq.nai.choPhoi + kq.nai.sauPhoi + kq.nai.mangThai + kq.nai.phatTrienThai} bao={bao} xapXi={!homNay} />
+      <DongNhom ten="Nái nuôi con" mau={MAU.nai.cham} kg={kq.nai.nuoi1 + kq.nai.nuoi2 + kq.nai.nuoi3} bao={bao} xapXi={!homNay} />
+      <DongNhom ten="Heo con và heo thịt" mau={MAU.heo.cham} kg={kq.tongHeo} bao={bao} chip={chipHeo} xapXi={!homNay} />
 
 
       <ManHinhDinhMuc visible={moCaiDat} onClose={() => setMoCaiDat(false)} dinhMuc={dinhMuc} maTrai={maTrai} />

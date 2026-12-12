@@ -24,7 +24,8 @@
 //                          Phối mà lốc / sảy thì những ngày đó tính là KHÔNG làm việc.
 // ========================================================
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { parseToDateObject } from './DateUtils';
 import { BoLocThoiGian, BO_LOC_MAC_DINH, tinhKhoang } from './BoLocThoiGian';
 

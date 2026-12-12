@@ -1,14 +1,13 @@
 import React from 'react';
-import { 
-  Modal, 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  ScrollView, 
-  KeyboardAvoidingView, 
-  Platform
+import {
+  Modal,
+  View,
+  TouchableOpacity,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 
 const EditPigMeatModal = ({ 
@@ -64,7 +63,7 @@ const EditPigMeatModal = ({
             </View>
 
             {/* SỬA ĐỒNG BỘ: Sử dụng thuộc tính chuẩn onValueChange để triệt tiêu hoàn toàn chữ cảnh báo vàng */}
-            <DateTimePickerModal 
+            <DateTimePickerModal  maximumDate={new Date()} /* 🚫 không chọn ngày tương lai */
               isVisible={typeof isSuaHeoThitDatePickerVisible !== 'undefined' ? isSuaHeoThitDatePickerVisible : (typeof isSuaHeoThitDatePickerVisibility !== 'undefined' ? isSuaHeoThitDatePickerVisibility : false)} 
               mode="date" 
               display={Platform.OS === 'ios' ? 'inline' : 'default'}

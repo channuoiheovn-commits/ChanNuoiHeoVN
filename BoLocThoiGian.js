@@ -7,7 +7,8 @@
 //       const mangDaLoc = locTheoThoiGian(mang, boLoc, (x) => x.ngayNhapChuong);
 // ========================================================
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { parseToDateObject } from './DateUtils';
 
 export const BO_LOC_MAC_DINH = { che: 'THANG', moc: new Date() };

@@ -6,7 +6,8 @@
 // Mất mạng hoặc chưa có document -> cho vào bình thường (không chặn nhầm khách).
 // ========================================================
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Linking, Platform, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, Linking, Platform, StyleSheet } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import Constants from 'expo-constants';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from './FirebaseConfig';

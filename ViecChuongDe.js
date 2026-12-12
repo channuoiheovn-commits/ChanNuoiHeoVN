@@ -10,7 +10,9 @@
 // Không đụng Du_Lieu_Goc -> trạng thái nái, báo cáo, đánh giá nái không bị ảnh hưởng.
 // ========================================================
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, Dimensions, Modal } from 'react-native';
+import { View, TouchableOpacity, ScrollView, Alert, Dimensions, Modal } from 'react-native';
+import { Text } from './ChuCoDinh';
+import { xoaAnhTrenKho } from './AnhChup'; // 📷 // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { collection, doc, query, where, onSnapshot, writeBatch, deleteField, serverTimestamp, documentId, deleteDoc } from 'firebase/firestore';
 import { db } from './FirebaseConfig';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
@@ -173,15 +175,19 @@ export function useViecChuongDe({ danhSachLichSu, cauHinhVacXin, userEmail, pars
   const baoLoi = (e) => Alert.alert('Chưa lưu được', 'Thao tác chưa lưu lên máy chủ, vui lòng thử lại.\n\n' + String((e && (e.code || e.message)) || ''));
   const tenNguoi = () => String((dauTao() || {}).tenNguoiNhap || '');
 
-  const ghiHaoHut = (nai, { soCon, lyDo, ghiChu, ngay }) => {
+  const ghiHaoHut = (nai, { soCon, lyDo, ghiChu, ngay, anh }) => {
     if (!email || !nai || !nai.idDe) return;
     const { ref, goc } = dauDong(nai);
     const idMoi = `H_${Date.now()}`;
     const batch = writeBatch(db);
-    batch.set(ref, { ...goc, haoHut: { [idMoi]: { ngay: ngayVN(ngay || new Date()), soCon: Number(soCon) || 0, lyDo: lyDo || 'Khác', ghiChu: String(ghiChu || '').trim(), nguoi: tenNguoi(), luc: serverTimestamp() } } }, { merge: true });
+    batch.set(ref, { ...goc, haoHut: { [idMoi]: { ngay: ngayVN(ngay || new Date()), soCon: Number(soCon) || 0, lyDo: lyDo || 'Khác', ghiChu: String(ghiChu || '').trim(), nguoi: tenNguoi(), luc: serverTimestamp(), ...(Array.isArray(anh) && anh.length ? { anh } : {}) } } }, { merge: true });
     batch.commit().catch(baoLoi);
   };
   const xoaHaoHut = (nai, idHao) => {
+    // 📷 xóa luôn ảnh chụp kèm dòng hao hụt này (nếu có)
+    const dongO = soCai[maDoc(nai.idDe)];
+    const anhCu = dongO && dongO.haoHut && dongO.haoHut[idHao] ? dongO.haoHut[idHao].anh : null;
+    if (anhCu) xoaAnhTrenKho(anhCu);
     const batch = writeBatch(db);
     batch.update(doc(db, TEN_COLLECTION_VIEC_CHUONG_DE, maDoc(nai.idDe)), { [`haoHut.${idHao}`]: deleteField() });
     batch.commit().catch(baoLoi);

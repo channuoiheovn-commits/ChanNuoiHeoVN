@@ -3,7 +3,8 @@
 // Dùng khi Bán heo và Nhập heo mua ngoài. Có lời khuyên nhập để sau này tính năng suất (FCR).
 // ========================================================
 import React from 'react';
-import { View, Text, TextInput } from 'react-native';
+import { View } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 // Chuỗi người dùng gõ -> số kg (chấp nhận dấu phẩy thập phân); 0 nếu bỏ trống / sai
 export const docKg = (chuoi) => {
@@ -26,9 +27,7 @@ export default function OKg({ value, onChange, soCon, nhan = 'Tổng trọng lư
         style={{ height: 44, borderWidth: 1.5, borderColor: kg > 0 ? '#28a745' : '#ced4da', borderRadius: 10, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#111111' }} />
       {kg > 0 && n > 0 ? (
         <Text style={{ fontSize: 11.5, fontWeight: 'bold', color: '#137333', marginTop: 4 }}>≈ {(Math.round((kg / n) * 10) / 10).toLocaleString('vi-VN')} kg/con</Text>
-      ) : (
-        <Text style={{ fontSize: 10.5, color: '#b26a00', marginTop: 4 }}>💡 {loiKhuyen}</Text>
-      )}
+      ) : null}
     </View>
   );
 }

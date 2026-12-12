@@ -1,11 +1,13 @@
 import React from 'react';
-import { 
-  Modal, 
-  View, 
-  Text, 
-  ScrollView, 
-  TouchableOpacity 
+import {
+  Modal,
+  View,
+  ScrollView,
+  TouchableOpacity,
 } from 'react-native';
+import { Text } from './ChuCoDinh';
+import { HangAnh } from './AnhChup'; // 📷
+import { duocSuaXoa } from './nguoiNhap'; // 🔐 quyền sửa / xóa dòng nhật ký // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { layCacLuaDeCuaNai } from './SoHeoThit';
 import { collection, query, where, documentId, getDocs } from 'firebase/firestore';
 import { db } from './FirebaseConfig';
@@ -20,7 +22,9 @@ const SowDetailModal = ({
   selectedHeoDetail,
   nhomNaiTab2,
   danhSachLichSu,
-  danhSachDangDe 
+  danhSachDangDe,
+  onSuaSuKien, // ✏️ sửa 1 dòng nhật ký (App đóng thẻ nái rồi mở cửa sổ sửa)
+  onXoaSuKien, // 🗑 xóa 1 dòng nhật ký (App hỏi lại rồi xóa)
 }) => {
 
   const [khayMenuPhu, setKhayMenuPhu] = React.useState('HO_SO');
@@ -76,7 +80,7 @@ const SowDetailModal = ({
     const theoLyDo = {};
     dsHao.forEach((x) => { theoLyDo[x.lyDo || 'Khác'] = (theoLyDo[x.lyDo || 'Khác'] || 0) + (Number(x.soCon) || 0); });
     const chiTiet = [
-      ...dsHao.map((x) => ({ ngay: x.ngay, chu: `−${x.soCon} con · ${x.lyDo || 'Khác'}`, ghiChu: x.ghiChu, mau: '#c82333' })),
+      ...dsHao.map((x) => ({ ngay: x.ngay, chu: `−${x.soCon} con · ${x.lyDo || 'Khác'}`, ghiChu: x.ghiChu, mau: '#c82333', anh: x.anh })),
       ...dsGhep.map((x) => ({ ngay: x.ngay, chu: x.voiMaTai ? (x.soCon > 0 ? `+${x.soCon} con ← ${x.voiMaTai}` : `${x.soCon} con → ${x.voiMaTai}`) : (x.soCon > 0 ? `+${x.soCon} con · cộng thêm` : `${x.soCon} con · tách bớt`), ghiChu: x.ghiChu, mau: '#0b6e99' })),
     ].sort((a, b) => String(a.ngay || '').split('/').reverse().join('').localeCompare(String(b.ngay || '').split('/').reverse().join('')));
     return { hao, ghep, theoLyDo, chiTiet };
@@ -104,7 +108,7 @@ const suKienGanNhatKhiTheoDoi = (() => {
   const mangLichSu = Array.isArray(danhSachLichSu) ? danhSachLichSu : [];
   const lichSuCuaNai = mangLichSu.filter(l => 
     l && l.maTai && l.maTai.toString().toUpperCase().trim() === maTaiModal &&
-    l.suKien && l.suKien.toString().trim().toUpperCase() !== "THEO DÕI"
+    l.suKien && l.suKien.toString().trim().toUpperCase() !== "THEO DÕI" && l.suKien.toString().trim().normalize('NFC') !== "Hình Ảnh"
   );
   if (lichSuCuaNai.length === 0) return null;
   // Dòng mới nhất lên đầu, giống cách các danh sách khác trong app đang sắp xếp
@@ -307,9 +311,12 @@ const suKienGanNhatKhiTheoDoi = (() => {
         {t.ghep ? <Text style={{ fontSize: 11, color: '#0b6e99', fontWeight: '700', marginTop: t.hao ? 2 : 0 }}>{t.ghep > 0 ? `Cộng thêm: +${t.ghep} con` : `Tách bớt: ${t.ghep} con`}</Text> : null}
         <Text style={{ fontSize: 10.5, color: '#8a929a', marginTop: 2 }}>{mo ? 'Thu gọn ▴' : `Xem chi tiết ${t.chiTiet.length} lần ghi ▾`}</Text>
         {mo && t.chiTiet.map((x, i) => (
-          <Text key={i} style={{ fontSize: 11, color: x.mau, marginTop: 3 }}>
-            {String(x.ngay || '').slice(0, 5)} · {x.chu}{x.ghiChu ? <Text style={{ color: '#6c757d' }}>{` · ${x.ghiChu}`}</Text> : null}
-          </Text>
+          <View key={i}>
+            <Text style={{ fontSize: 11, color: x.mau, marginTop: 3 }}>
+              {String(x.ngay || '').slice(0, 5)} · {x.chu}{x.ghiChu ? <Text style={{ color: '#6c757d' }}>{` · ${x.ghiChu}`}</Text> : null}
+            </Text>
+            <HangAnh anh={x.anh} co={34} />
+          </View>
         ))}
       </TouchableOpacity>
     );
@@ -395,6 +402,24 @@ const suKienGanNhatKhiTheoDoi = (() => {
                             <Text style={{ fontSize: 11, color: '#7f8c8d', fontStyle: 'italic' }} numberOfLines={1}>
                               📝 {skRow.ghiChu}
                             </Text>
+                          ) : null}
+                          <HangAnh anh={skRow.anh} co={38} />
+                          {/* ✏️🗑 Sửa / Xóa dòng nhật ký ngay trong thẻ nái (theo quyền: chủ trại mọi dòng, thành viên dòng của mình) */}
+                          {skRow.syncStatus !== "waiting" && duocSuaXoa(skRow) && (typeof onSuaSuKien === 'function' || typeof onXoaSuKien === 'function') ? (
+                            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+                              {typeof onSuaSuKien === 'function' && (
+                                <TouchableOpacity activeOpacity={0.6} onPress={() => onSuaSuKien(skRow)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                  style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#ffc107', backgroundColor: '#ffffff' }}>
+                                  <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#b58100' }}>Sửa</Text>
+                                </TouchableOpacity>
+                              )}
+                              {typeof onXoaSuKien === 'function' && (
+                                <TouchableOpacity activeOpacity={0.6} onPress={() => onXoaSuKien(skRow)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                  style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#dc3545', backgroundColor: '#ffffff' }}>
+                                  <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#dc3545' }}>Xóa</Text>
+                                </TouchableOpacity>
+                              )}
+                            </View>
                           ) : null}
                         </View>
 

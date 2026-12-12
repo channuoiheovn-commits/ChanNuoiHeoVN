@@ -16,7 +16,8 @@ const KhoiMaTaiHomNay = ({ so, cacMa, children }) => {
     </View>
   );
 };
-import { View, Text, TextInput, FlatList, TouchableOpacity, ScrollView, Alert, Keyboard } from 'react-native';
+import { View, FlatList, TouchableOpacity, ScrollView, Alert, Keyboard } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import ThemNhieuMaTai from './ThemNhieuMaTai'; // ➕ tạo nhiều mã tai chạy theo số
 import { tinhDanhGiaNai } from './DanhGiaNai'; // ⭐ điểm A/B/C/D cạnh số lứa
 import { NhanNguoiNhap, NhanChiXem, duocThem, duocSuaXoa, chanNeuKhongDuQuyen } from './nguoiNhap'; // 🔐 quyền + ✍️ người nhập
@@ -79,6 +80,7 @@ const SowRegistryTab = ({
     const banDoTamThoi = {};
     danhSachLichSu.forEach(l => {
       if (!l || !l.maTai || l.actionType === "delete") return;
+      if (String(l.suKien || '').trim().normalize('NFC') === 'Hình Ảnh') return; // 📷 dòng chỉ lưu ảnh: không tính là sự kiện mới nhất
       const ma = l.maTai.toString().toUpperCase().trim();
       const t = parseToDateObject(l.ngay)?.getTime() || 0;
       const hienTai = banDoTamThoi[ma];
@@ -621,8 +623,10 @@ laTaoHomNay(item) ? <Text style={{ fontSize: 11, color: '#28a745', fontWeight: '
                           return (b.id ? b.id.toString() : "").localeCompare(a.id ? a.id.toString() : "");
                         });
 
-                        // 3. 🛠️ BỘ ĐIỀU TỐI ƯU: Bỏ qua dòng trống, tìm dòng gần nhất THỰC SỰ CÓ CHỮ ở ô ghi chú
-                        const dongCoGhiChuGanNhat = mangNhatKyRieng.find(sk => sk && sk.ghiChu && sk.ghiChu.toString().trim() !== "");
+                        // 3. Lấy ghi chú của sự kiện MỚI NHẤT (bỏ qua dòng "Hình Ảnh" chỉ để lưu ảnh).
+                        //    Sự kiện mới nhất không ghi chú gì -> để trống, KHÔNG lục lại ghi chú của sự kiện cũ.
+                        const dongMoiNhat = mangNhatKyRieng.find(sk => sk && String(sk.suKien || '').trim().normalize('NFC') !== 'Hình Ảnh');
+                        const dongCoGhiChuGanNhat = dongMoiNhat && dongMoiNhat.ghiChu && dongMoiNhat.ghiChu.toString().trim() !== "" ? dongMoiNhat : null;
                         const chuoiGhiChuHienThi = dongCoGhiChuGanNhat ? dongCoGhiChuGanNhat.ghiChu.toString().trim() : "";
 
                         if (chuoiGhiChuHienThi === "") {

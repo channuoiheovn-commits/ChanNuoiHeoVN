@@ -1,16 +1,16 @@
 import React from 'react';
-import { 
-  Modal, 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  ScrollView, 
-  KeyboardAvoidingView, 
+import {
+  Modal,
+  View,
+  TouchableOpacity,
+  ScrollView,
+  KeyboardAvoidingView,
   Platform,
-  Button
+  Button,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import DateTimePickerModal from "react-native-modal-datetime-picker";
+import { KhungSuaAnh } from './AnhChup'; // 📷
 import { parseToDateObject as docNgayVN } from './DateUtils'; // mở lịch đúng ngày đang chọn
 
 const EditLogModal = ({ 
@@ -29,6 +29,7 @@ const EditLogModal = ({
   editCoiCoc, setEditCoiCoc,
   editChetNgop, setEditChetNgop,
   editGhiChu, setEditGhiChu,
+  editAnhCu, setEditAnhCu, editAnhMoi, setEditAnhMoi, // 📷 ảnh đã lưu + ảnh chụp thêm
   editCanNhapSoHeo,
   danhSachSuKien,
   
@@ -75,9 +76,9 @@ const EditLogModal = ({
               <Text style={{ color: '#111111', fontSize: 13.5, fontWeight: '500' }}>📅 {editNgay}</Text>
             </TouchableOpacity>
             
-            <DateTimePickerModal 
+            <DateTimePickerModal  maximumDate={new Date()} /* 🚫 không chọn ngày tương lai */
               isVisible={typeof isEditDatePickerVisible !== 'undefined' ? isEditDatePickerVisible : false} 
-              date={(editNgay && docNgayVN(editNgay)) || new Date()}
+              date={new Date(Math.min(((editNgay && docNgayVN(editNgay)) || new Date()).getTime(), Date.now()))}
               mode="date" 
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
               locale="vi_VN"
@@ -207,6 +208,11 @@ const EditLogModal = ({
               value={editGhiChu} 
               onChangeText={setEditGhiChu} 
             />
+
+            {/* 📷 Ảnh chụp kèm: xóa ảnh cũ / chụp thêm (tổng tối đa 3) */}
+            {typeof setEditAnhCu === 'function' && (
+              <KhungSuaAnh anhCu={editAnhCu} setAnhCu={setEditAnhCu} anhMoi={editAnhMoi} setAnhMoi={setEditAnhMoi} mau="#e65100" />
+            )}
 
             {/* Cụm nút bấm */}
             <View style={styles.popupButtonGroup}>

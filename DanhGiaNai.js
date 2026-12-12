@@ -5,7 +5,8 @@
 // Muốn đổi tiêu chuẩn của trại: chỉ cần sửa các con số trong NGUONG.
 // ========================================================
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { layCacLuaDeCuaNai } from './SoHeoThit';
 
 const NGAY = 86400000;

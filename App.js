@@ -2,15 +2,27 @@ import { xoaViecCuaLuaDe, useViecChuongDe, maDoc as maDocViecDe } from './ViecCh
 import { KhayThongBaoNho, baoNho } from './ThongBaoNho';
 import { ManHinhCaiDat, docCoChu, luuCoChu } from './CaiDatApp'; // ⚙️ cài đặt cỡ chữ // ✅ thông báo nhỏ tự ẩn (thay Alert "Thành công")
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, Text, View, TextInput, Button, Alert, TouchableOpacity, FlatList, KeyboardAvoidingView, Platform, Modal, ActivityIndicator, ScrollView, SafeAreaView,
+import {
+  StyleSheet,
+  View,
+  Button,
+  Alert,
+  TouchableOpacity,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  ActivityIndicator,
+  ScrollView,
+  SafeAreaView,
   Appearance,
   // 🎯 BẢN VÁ TỐI CAO: Khai báo thêm 2 linh kiện gốc này để kích nổ tính năng hạ bàn phím toàn App
   TouchableWithoutFeedback,
   Keyboard,
   Animated,
   StatusBar,
-
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { Picker } from '@react-native-picker/picker';
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -48,7 +60,8 @@ import CongPhienBan from './CongPhienBan';
 import { ManHinhDangKy, ManHinhXacMinhEmail, damBaoCoTrai } from './ManHinhDangKy';
 import { tinhBaoCaoHeo, datNguonBaoCao, thuDoiChoXep, chuTuanAm } from './SoHeoThit'; // 🐷 Số heo thịt theo tuần tuổi tính ngay trên app
 import { datPhienGhi, dauTao, dauSua, boDauTao, chanNeuKhongDuQuyen } from './nguoiNhap'; // ✍️ Dấu ai nhập / ai sửa
-import { MaterialCommunityIcons } from '@expo/vector-icons'; // biểu tượng nút trên đầu tab Nhập liệu
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { taiAnhLen, xoaAnhTrenKho, xoaAnhCuaNhieuDong, coDoiAnh, chotAnhSauSua } from './AnhChup'; // 📷 ảnh chụp kèm sự kiện // biểu tượng nút trên đầu tab Nhập liệu
 import { ManHinhQuanLyThanhVien, dangNhapThanhVien, layPhienDangNhap, theoDoiTaiKhoanThanhVien, TEN_VAI_TRO, KHOA_GHI_NHO } from './QuanLyThanhVien'; // 👥 Thành viên trại // 📝 Đăng ký trại mới + xác minh email // 🔐 BƯỚC 0: Chặn bản app quá cũ, yêu cầu cập nhật
 import { FarmProvider, useSow, useTask, useMeat } from './FarmContext'; // 🎯 ĐẤU NỐI 3 KÊNH SÓNG PHÂN RÃ CHUYÊN BIỆT
 
@@ -442,6 +455,15 @@ const [txtAlertNoiDung, setTxtAlertNoiDung] = useState({ tieuDe: '', maTai: '', 
   // 🔔 BẢN VÁ THÔNG BÁO HỆ THỐNG TOÀN APPS QUA CLOUD FIRESTORE (CÁCH 1)
   const [isPopupThongBaoVisible, setIsPopupThongBaoVisible] = useState(false); // Bật tắt bảng xem thông báo
   const [tinNhanHeThongFirebase, setTinNhanHeThongFirebase] = useState(null);   // Bộ nhớ tạm găm tin nhắn dùng chung
+  // 🔔 Thông báo hệ thống là 1 bản dùng chung cho mọi trại -> "đã xem" lưu RIÊNG trên máy này (theo nội dung tin)
+  const [daXemThongBao, setDaXemThongBao] = useState('');
+  useEffect(() => { AsyncStorage.getItem('PIGVN_DA_XEM_THONG_BAO').then((v) => setDaXemThongBao(v || '')).catch(() => {}); }, []);
+  const maTinThongBao = tinNhanHeThongFirebase ? `${tinNhanHeThongFirebase.ngay || ''}|${tinNhanHeThongFirebase.tieuDe || ''}|${tinNhanHeThongFirebase.noiDung || ''}` : '';
+  const coThongBaoChuaXem = !!tinNhanHeThongFirebase && tinNhanHeThongFirebase.trangThai === "Mới" && maTinThongBao !== daXemThongBao;
+  const moThongBaoHeThong = () => {
+    setIsPopupThongBaoVisible(true);
+    if (maTinThongBao) { setDaXemThongBao(maTinThongBao); AsyncStorage.setItem('PIGVN_DA_XEM_THONG_BAO', maTinThongBao).catch(() => {}); }
+  };
 
   // Tự động kiểm tra và kéo tin nhắn chung từ Firebase về máy mỗi khi mở app hoặc đổi Tab
   useEffect(() => {
@@ -467,6 +489,8 @@ const [txtAlertNoiDung, setTxtAlertNoiDung] = useState({ tieuDe: '', maTai: '', 
   const [currentTab, setCurrentTab] = useState('nhap_lieu'); 
   const [dongBoStatus, setDongBoStatus] = useState('🟢 Hệ thống sẵn sàng');
   const [isInitialLoading, setIsInitialLoading] = useState(false);
+  // 🚀 Lúc mở app: chờ Firebase khôi phục phiên đăng nhập (thường < 1 giây) -> hiện màn chờ, KHÔNG chớp màn đăng nhập
+  const [dangKhoiPhucPhien, setDangKhoiPhucPhien] = useState(true);
   const [idsMoiTaoGanDay, setIdsMoiTaoGanDay] = useState({}); // { [id]: true } — chỉ hiện nhãn "Đã vào sổ" trong phiên đang chạy, không lưu Firestore
     const [cooldownCapNhat, setCooldownCapNhat] = useState(0);
     const gocXoayNutNho = useRef(new Animated.Value(0)).current;
@@ -665,7 +689,9 @@ const [loaiMocInput, setLoaiMocInput] = useState("SAU_PHOI");
       }
     };
 
-    khoiDongLuuDemAnToan();
+    // Tối đa 6 giây (mạng chậm / lỗi) thì thôi chờ, hiện màn đăng nhập như bình thường
+    const henGio = setTimeout(() => setDangKhoiPhucPhien(false), 6000);
+    khoiDongLuuDemAnToan().finally(() => { clearTimeout(henGio); setDangKhoiPhucPhien(false); });
   }, [vuaBamLoginTay, demVaoApp]);
 
 
@@ -722,7 +748,8 @@ const [loaiMocInput, setLoaiMocInput] = useState("SAU_PHOI");
   const [editGhiChu, setEditGhiChu] = useState('');
 
 
-  const danhSachSuKien = ["Phối", "Lốc", "Đẻ", "Cai Sữa", "Sảy Thai", "Thải", "Theo Dõi"];
+  const danhSachSuKien = ["Phối", "Lốc", "Đẻ", "Cai Sữa", "Sảy Thai", "Theo Dõi", "Hình Ảnh", "Thải"];
+  // 📷 "Hình Ảnh": dòng nhật ký CHỈ để lưu ảnh chụp của nái. Không đổi trạng thái, không tính lứa, không qua kiểm tra quy trình.
 const canNhapSoHeo = suKien === "Đẻ" || suKien === "Cai Sữa";
 const editCanNhapSoHeo = editSuKien === "Đẻ" || editSuKien === "Cai Sữa";
 const laSuKienBanHeo = false; // Triệt tiêu cờ bán heo ở Tab 1
@@ -879,7 +906,8 @@ const [selectedType, setSelectedType] = useState("Vắc-xin");
                 skTextChuan.includes("THUỐC") || 
                 skTextChuan.includes("TIÊM") ||
                 skTextChuan.includes("THEO DOI") ||
-                skTextChuan.includes("THEO DÕI")
+                skTextChuan.includes("THEO DÕI") ||
+                skTextChuan.includes("HÌNH ẢNH") // 📷 dòng chỉ lưu ảnh
               ) return false;
               
               return true; // Chỉ giữ lại các mốc Phối, Đẻ, Cai Sữa, Lốc, Sảy, Thải
@@ -1735,6 +1763,10 @@ const handleXemChiTietHeo = (item) => {
    // ========================================================
   // 🚀 BẢN VÁ TỐI CAO TAB 1: TỰ ĐỘNG ĐỔI TRẠNG THÁI THỰC TẾ CHO KHAY GHIM TAB 2 LẬP TỨC
   // ========================================================
+  const [editAnhGoc, setEditAnhGoc] = useState([]); // 📷 ảnh của dòng đang sửa (lúc mở form)
+  const [editAnhCu, setEditAnhCu] = useState([]);   // ảnh cũ còn giữ
+  const [editAnhMoi, setEditAnhMoi] = useState([]); // ảnh chụp thêm
+  const [anhNhapLieu, setAnhNhapLieu] = useState([]); // 📷 ảnh chụp kèm sự kiện nái đang nhập
   const handleSaveNew = () => {
     if (chanNeuKhongDuQuyen('them')) return; // 🔐
     if (!maTai.trim()) return Alert.alert("Thông báo", "Vui lòng nhập Mã Tai!");
@@ -1769,7 +1801,7 @@ const handleXemChiTietHeo = (item) => {
           
           // 🎯 BỎ QUA CHỮ "THEO DÕI" KHI KIỂM TRA QUY TRÌNH ĐỂ TRÁNH LÀM ĐỨT MẠCH SƠ SINH / CAI SỮA
           const skText = item.suKien ? item.suKien.toString().toUpperCase().trim() : "";
-          if (skText.includes("THEO DOI") || skText.includes("THEO DÕI")) return false;
+          if (skText.includes("THEO DOI") || skText.includes("THEO DÕI") || skText.includes("HÌNH ẢNH")) return false;
           
           return maTaiDong === maTaiChuanQuet;
         })
@@ -1810,7 +1842,11 @@ const handleXemChiTietHeo = (item) => {
       trangThaiXacThuc = "Nai_Moi_Tinh";
     }
 
- if (suKienHienTaiChuan !== "Theo Dõi" && suKienHienTaiChuan !== "THEO DÕI") {
+ // 📷 "Hình Ảnh": bắt buộc có ít nhất 1 ảnh
+ if (suKienHienTaiChuan === "Hình Ảnh" && !(Array.isArray(anhNhapLieu) && anhNhapLieu.length)) {
+    return Alert.alert("Chưa có ảnh", "Sự kiện Hình Ảnh dùng để lưu ảnh của nái. Bạn chụp ít nhất 1 ảnh rồi bấm lưu nhé.");
+ }
+ if (suKienHienTaiChuan !== "Theo Dõi" && suKienHienTaiChuan !== "THEO DÕI" && suKienHienTaiChuan !== "Hình Ảnh") {
     if (suKienHienTaiChuan === "Cai Sữa" || suKienHienTaiChuan === "Cai sữa") {
       if (trangThaiXacThuc !== "Đẻ") {
         let loiNhanMoiTinh = "hiện đang ở trạng thái [" + (trangThaiXacThuc === "Phối" ? "Đang Bầu" : (trangThaiXacThuc === "Nai_Moi_Tinh" ? "✨ Mã nái mới tinh chưa có lịch sử" : "Chưa Nhập Đẻ")) + "] Bạn KHÔNG THỂ thực hiện hành động Cai Sữa khi chưa nhập Heo Đẻ!";
@@ -1891,7 +1927,7 @@ const handleXemChiTietHeo = (item) => {
     setDanhSachLichSu(prev => [...prev, { ...dongMoi, actionType: "create", syncStatus: "waiting" }]);
 
     // 🎯 🚀 THUẬT TOÁN ĐỘT PHÁ CẬP NHẬT CHÉO: Ép mảng toàn cục mặt tiền đổi trạng thái thực tế lập tức ngoài RAM!
-    if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
+    if (suKien !== "Hình Ảnh" && global && Array.isArray(global.danhSachCapNhatTrangThai)) { // 📷 dòng ảnh không đổi trạng thái
       global.danhSachCapNhatTrangThai = global.danhSachCapNhatTrangThai.map(heo => {
         if (heo && heo.maTai && heo.maTai.toString().toUpperCase().trim() === maTaiChuanQuet) {
           return {
@@ -1908,6 +1944,16 @@ const handleXemChiTietHeo = (item) => {
      // RESET SẠCH CÁC Ô GÕ CHỮ TRÊN MÀN HÌNH CỦA BẠN ĐỂ CÔNG NHÂN NHẬP CA TIẾP THEO
     setMaTai(''); setSoHeo(''); setKhoThai(''); setCoiCoc(''); setChetNgop(''); setChonNuoi(''); setGhiChu('');
     setDongBoStatus(`⏳ Đang lưu...`);
+
+    // 📷 Ảnh chụp kèm: sự kiện vẫn lưu NGAY như cũ, ảnh tải lên sau rồi gắn vào dòng (không bắt khách chờ)
+    const anhCanTai = Array.isArray(anhNhapLieu) ? anhNhapLieu : [];
+    setAnhNhapLieu([]);
+    if (anhCanTai.length) {
+      taiAnhLen(anhCanTai, 'nhat_ky_nai')
+        .then((anh) => setDoc(doc(db, "Du_Lieu_Goc", idSuKienMoi), { anh }, { merge: true })
+          .then(() => setDanhSachLichSu(prev => prev.map(item => item.id === idSuKienMoi ? { ...item, anh } : item))))
+        .catch(() => Alert.alert('Chưa gửi được ảnh', `Sự kiện ${suKien} của ${maTaiChuanQuet} đã lưu, nhưng ảnh chưa gửi lên được (mạng yếu hoặc chưa bật lưu ảnh).`));
+    }
 
     // 🚀 PHÓNG THẲNG LÊN KHO FIRESTORE EXPO REAL-TIME: Mất đúng 0.001 giây ngoài RAM phẳng!
     setDoc(doc(db, "Du_Lieu_Goc", idSuKienMoi), { ...dongMoi, ...dauTao() }) // ✍️
@@ -2013,6 +2059,7 @@ const handleXemChiTietHeo = (item) => {
     setEditChetNgop(item.chetNgop ? String(item.chetNgop) : '');
     setEditChonNuoi(item.chonNuoi ? String(item.chonNuoi) : '');
     setEditGhiChu(item.ghiChu || '');
+    setEditAnhGoc(Array.isArray(item.anh) ? item.anh : []); setEditAnhCu(Array.isArray(item.anh) ? item.anh : []); setEditAnhMoi([]); // 📷
 
     // ========================================================
     // 🟢 CHÈN CHUẨN XỊN: Nạp sẵn số tuần tuổi cũ của dòng Heo Thịt vào bộ nhớ sửa
@@ -2096,9 +2143,17 @@ const handleXemChiTietHeo = (item) => {
 
     // 🎯 PHÓNG LỆNH GHI ĐÈ LÊN CLOUD FIRESTORE TỐC ĐỘ SIÊU TỐC
     const { doc, setDoc } = require('firebase/firestore');
+    const anhGocSua = editAnhGoc, anhCuSua = editAnhCu, anhMoiSua = editAnhMoi; // 📷 chốt trước khi form bị dọn
     setDoc(doc(db, "Du_Lieu_Goc", editingId), { ...boDauTao(dongCapNhatMoi), ...dauSua() }, { merge: true }) // ✍️
       .then(async () => {
         setDongBoStatus("✅ Đã cập nhật sửa đổi thành công!");
+        // 📷 Ảnh: xóa ảnh bị bỏ + gửi ảnh chụp thêm, rồi gắn lại vào dòng (chạy ngầm)
+        if (coDoiAnh(anhGocSua, anhCuSua, anhMoiSua)) {
+          chotAnhSauSua({ anhGoc: anhGocSua, anhCuGiuLai: anhCuSua, anhMoi: anhMoiSua, loai: 'nhat_ky_nai' })
+            .then((anh) => setDoc(doc(db, "Du_Lieu_Goc", editingId), { anh }, { merge: true })
+              .then(() => setDanhSachLichSu(prev => prev.map(i => i.id === editingId ? { ...i, anh } : i))))
+            .catch(() => Alert.alert('Chưa gửi được ảnh', 'Sửa đổi đã lưu, nhưng ảnh chụp thêm chưa gửi lên được (mạng yếu). Ảnh cũ vẫn giữ nguyên.'));
+        }
          // ========================================================
     // 🔥 BẢN VÁ TỐI CAO: BÙ TRỪ CHÊNH LỆCH KHI SỬA SỰ KIỆN ĐẺ / CAI SỮA
     // ========================================================
@@ -2319,6 +2374,12 @@ else if (checkSuKien === "đẻ" || checkSuKien === "de" || checkSuKien === "cai
     try {
       await deleteDoc(doc(db, "Du_Lieu_Goc", item.id));
       // 🐷 Xóa hẳn dòng Đẻ -> xóa luôn việc chuồng đẻ (tick vắc xin) của lứa đó
+      // 📷 Xóa ảnh chụp kèm dòng này + ảnh hao hụt heo con của lứa (nếu là dòng Đẻ)
+      xoaAnhTrenKho(item.anh);
+      if (String(item.suKien || "").trim().normalize("NFC") === "Đẻ") {
+        const oDe = duViecChuongDe && duViecChuongDe.soCai ? duViecChuongDe.soCai[maDocViecDe(item.id)] : null;
+        if (oDe && oDe.haoHut) xoaAnhCuaNhieuDong(Object.values(oDe.haoHut));
+      }
       if (String(item.suKien || "").trim().normalize("NFC") === "Đẻ") xoaViecCuaLuaDe(item.id);
       setDongBoStatus('✅ Đã xoá dữ liệu vĩnh viễn!');
       
@@ -3154,6 +3215,10 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
         await theoLo(lichSu.filter(laDongDe).map((d) => (b) => b.delete(doc(db, 'Viec_Chuong_De', maDocViecDe(d.id)))));
         await theoLo(lichSu.map((d) => (b) => b.delete(doc(db, 'Du_Lieu_Goc', String(d.id)))));
         setDanhSachLichSu([]);
+        // 📷 Xóa ảnh chụp kèm nhật ký + ảnh hao hụt heo con (chạy ngầm, lỗi bỏ qua)
+        const anhHeoCon = [];
+        Object.values((duViecChuongDe && duViecChuongDe.soCai) || {}).forEach((o) => { if (o && o.haoHut) anhHeoCon.push(...Object.values(o.haoHut)); });
+        xoaAnhCuaNhieuDong([...lichSu, ...anhHeoCon]);
         ketQua.push(`${lichSu.length} dòng nhật ký`);
         if (!chon.maTai) {
           // Giữ Sổ mã tai -> đưa mọi nái về "Chờ phối", bỏ ngày phối / ngày dự kiến đẻ cũ
@@ -3172,6 +3237,7 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
       if (chon.heoThit) {
         // Giữ dòng tạo ô (TAO_CHUONG) -> các ô chuồng vẫn còn, chỉ trống heo
         await theoLo(heoThit.map((d) => (b) => b.delete(doc(db, 'Chuong_Thit', String(d.id)))));
+        xoaAnhCuaNhieuDong(heoThit); // 📷
         setDanhSachChuongThit((prev) => (Array.isArray(prev) ? prev.filter((d) => d && d.suKienHeoThit === 'TAO_CHUONG') : []));
         ketQua.push(`${heoThit.length} dòng heo thịt`);
       }
@@ -3204,6 +3270,16 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
     const kq = tinhBaoCaoHeo({ danhSachLichSu, danhSachMaTai: soNai, danhSachChuongThit, dieuChinhTheoMe: duViecChuongDe.dieuChinhTheoMe });
     return { ...kq, camHeoThit: dataHeoThit ? dataHeoThit.camHeoThit : '0', camHeoNai: dataHeoThit ? dataHeoThit.camHeoNai : '0' };
   }, [danhSachLichSu, danhSachMaTai, danhSachChuongThit, dataHeoThit, global.danhSachCapNhatTrangThai, duViecChuongDe.dieuChinhTheoMe]);
+
+  // 🚀 Màn chờ lúc mở app (đang khôi phục phiên đăng nhập)
+  if (!isLoggedIn && dangKhoiPhucPhien) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 30, fontWeight: '900', color: '#e65100', letterSpacing: 0.5 }}>PigVN</Text>
+        <ActivityIndicator size="small" color="#e65100" style={{ marginTop: 16 }} />
+      </View>
+    );
+  }
 
   if (!isLoggedIn && manHinhDangNhap === 'dangKy') {
     return (
@@ -3257,10 +3333,10 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
           />
 
           {/* 👥 Ô MÃ THÀNH VIÊN: bỏ trống nếu là chủ trại */}
-          <Text style={{ fontWeight: '600', marginBottom: 4, fontSize: 13, color: '#333333' }}>Mã thành viên:</Text>
+          <Text style={{ fontWeight: '600', marginBottom: 4, fontSize: 13, color: '#333333' }}>Mã Kĩ Thuật / Công Nhân:</Text>
           <TextInput
             style={[styles.inputStandard, { borderColor: '#ffd3b6', height: 44, fontSize: 14, marginBottom: 15 }]}
-            placeholder="Bỏ trống nếu bạn là chủ trại"
+            placeholder="Bỏ trống nếu bạn là chủ tài khoản"
             value={typedMaThanhVien}
             onChangeText={(t) => setTypedMaThanhVien(t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
             autoCapitalize="characters"
@@ -3364,7 +3440,7 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
             </View>
 
             <Text style={{ fontSize: 10, color: '#adb5bd', marginTop: 5, fontWeight: '500' }}>
-              © 2026 PigVN • Phiên bản Heo Nái - Heo Thịt 6.1
+              © 2026 PigVN • Phiên bản Heo Nái - Heo Thịt 6.2
             </Text>
           </View>
 
@@ -3444,9 +3520,9 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {/* 🔔 Thông báo */}
-              <TouchableOpacity activeOpacity={0.6} onPress={() => setIsPopupThongBaoVisible(true)} style={styles.nutIconDau} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}>
+              <TouchableOpacity activeOpacity={0.6} onPress={moThongBaoHeThong} style={styles.nutIconDau} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}>
                 <MaterialCommunityIcons name="bell-outline" size={20} color="#495057" />
-                {(tinNhanHeThongFirebase && tinNhanHeThongFirebase.trangThai === "Mới") ? (
+                {coThongBaoChuaXem ? (
                   <View style={{ position: 'absolute', top: 5, right: 6, width: 9, height: 9, borderRadius: 5, backgroundColor: '#dc3545', borderWidth: 1.5, borderColor: '#ffffff' }} />
                 ) : null}
               </TouchableOpacity>
@@ -3534,6 +3610,8 @@ if (global && Array.isArray(global.danhSachCapNhatTrangThai)) {
   
   setIsQuickAddModalVisible={setIsQuickAddModalVisible}
   handleSaveNew={handleSaveNew}
+  anhNhapLieu={anhNhapLieu}
+  setAnhNhapLieu={setAnhNhapLieu}
   handleEditClick={handleEditClick}
   handleXemChiTietHeo={handleXemChiTietHeo}
   tinhNgayDuKienDe={tinhNgayDuKienDe}
@@ -3734,6 +3812,17 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
   nhomNaiTab2={nhomChiTietModal}
   danhSachLichSu={danhSachLichSu}
   danhSachDangDe={danhSachDangDe}
+  onSuaSuKien={(item) => {
+    // Đóng thẻ nái trước rồi mới mở cửa sổ sửa (iPhone không chồng 2 cửa sổ)
+    setIsDetailModalVisible(false);
+    setTimeout(() => handleEditClick(item), Platform.OS === 'ios' ? 450 : 50);
+  }}
+  onXoaSuKien={(item) => {
+    Alert.alert('Xóa dòng nhật ký?', `Xóa sự kiện ${item.suKien || ''} ngày ${item.ngay || ''} của nái ${item.maTai || ''}?`, [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: () => handleXoaNhatKyChuDong(item) },
+    ]);
+  }}
 />
 
         <EditLogModal
@@ -3751,6 +3840,7 @@ setGoiYMaTaiLoc={setGoiYMaTaiLoc}
   editCoiCoc={editCoiCoc} setEditCoiCoc={setEditCoiCoc}
   editChetNgop={editChetNgop} setEditChetNgop={setEditChetNgop}
   editGhiChu={editGhiChu} setEditGhiChu={setEditGhiChu}
+  editAnhCu={editAnhCu} setEditAnhCu={setEditAnhCu} editAnhMoi={editAnhMoi} setEditAnhMoi={setEditAnhMoi}
   editCanNhapSoHeo={editCanNhapSoHeo}
   danhSachSuKien={danhSachSuKien}
   

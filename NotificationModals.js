@@ -1,15 +1,14 @@
 import React from 'react';
-import { 
-  Modal, 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  ScrollView, 
+import {
+  Modal,
+  View,
+  TouchableOpacity,
+  ScrollView,
   Platform,
   Alert,
-  KeyboardAvoidingView
+  KeyboardAvoidingView,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { parseToDateObject as docNgayVN } from './DateUtils'; // mở lịch đúng ngày đang chọn
 
@@ -154,9 +153,9 @@ const NotificationModals = ({
               <Text style={{ fontSize: 14, color: '#111111', fontWeight: '500' }}>📅 {caiSuaNgay}</Text>
             </TouchableOpacity>
 
-            <DateTimePickerModal 
+            <DateTimePickerModal  maximumDate={new Date()} /* 🚫 không chọn ngày tương lai */
               isVisible={typeof isCaiSuaDatePickerVisible !== 'undefined' ? isCaiSuaDatePickerVisible : (typeof isCaiSuaDatePickerVisibility !== 'undefined' ? isCaiSuaDatePickerVisibility : false)} 
-              date={(caiSuaNgay && docNgayVN(caiSuaNgay)) || new Date()}
+              date={new Date(Math.min(((caiSuaNgay && docNgayVN(caiSuaNgay)) || new Date()).getTime(), Date.now()))}
               mode="date" 
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
               locale="vi_VN"

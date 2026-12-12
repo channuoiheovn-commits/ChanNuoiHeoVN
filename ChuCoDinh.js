@@ -1,18 +1,17 @@
 // ========================================================
-// 🔠 CỠ CHỮ TRONG APP (bọc Text và TextInput của react-native)
-// metro.config.js tự chuyển mọi `import ... from 'react-native'` trong code của app sang file này,
-// nên KHÔNG cần sửa từng màn hình.
+// 🔠 CỠ CHỮ TRONG APP: Text và TextInput có chỉnh cỡ chữ theo Cài đặt
+// Các màn hình import trực tiếp:  import { Text, TextInput } from './ChuCoDinh';
+// (KHÔNG còn dùng metro.config.js -> Expo Go và bản build cửa hàng chạy giống hệt nhau)
+// ⚠️ Tạo màn hình mới: nhớ lấy Text / TextInput từ './ChuCoDinh' thay vì 'react-native'.
 //
 // 2 chế độ (chọn trong nút ⚙️ Cài đặt, lưu trên máy bằng CaiDatApp.js):
 //   • Theo điện thoại: chữ to / nhỏ theo cài đặt của máy, nhưng tối đa GIOI_HAN_THEO_MAY lần
 //   • Cỡ chữ của app (Nhỏ / Vừa / Lớn / Rất lớn): bỏ qua cài đặt của máy, nhân cỡ chữ theo hệ số đã chọn
 // Chỗ nào tự đặt allowFontScaling={false} thì giữ nguyên cỡ chữ (không nhân).
-//
-// ⚠️ Viết kiểu require + getter "lười": chỉ lấy đúng thứ app dùng tới. KHÔNG dùng `export *`,
-//    vì cách đó chạm vào MỌI module của react-native lúc khởi động -> lỗi "main has not been registered".
 // ========================================================
-const React = require('react');
-const RN = require('react-native'); // metro.config.js để file này lấy react-native THẬT
+import React from 'react';
+import { Text as RNText, TextInput as RNTextInput, StyleSheet, PixelRatio } from 'react-native';
+const RN = { Text: RNText, TextInput: RNTextInput, StyleSheet, PixelRatio }; // chỉ lấy đúng 4 thứ cần dùng
 
 const GIOI_HAN_THEO_MAY = 1.5;
 
@@ -68,18 +67,7 @@ const taoBoc = (Goc, ten) => {
   return Boc;
 };
 
-const Text = taoBoc(RN.Text, 'Text');
-const TextInput = taoBoc(RN.TextInput, 'TextInput');
+export const Text = taoBoc(RN.Text, 'Text');
+export const TextInput = taoBoc(RN.TextInput, 'TextInput');
 // TextInput.State... (hàm tĩnh) lấy từ TextInput thật khi cần
 ['State'].forEach((k) => Object.defineProperty(TextInput, k, { get: () => RN.TextInput[k] }));
-
-const ra = {};
-// Chép "lối vào" của từng thứ trong react-native nhưng KHÔNG gọi tới (chỉ lấy khi app thật sự dùng)
-Object.getOwnPropertyNames(RN).forEach((k) => {
-  if (k === 'Text' || k === 'TextInput') return;
-  Object.defineProperty(ra, k, { enumerable: true, configurable: true, get: () => RN[k] });
-});
-Object.defineProperty(ra, 'Text', { enumerable: true, value: Text });
-Object.defineProperty(ra, 'TextInput', { enumerable: true, value: TextInput });
-
-module.exports = ra;

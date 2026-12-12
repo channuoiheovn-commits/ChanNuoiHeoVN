@@ -8,7 +8,9 @@
 // Mỗi ô ghi "tênKhu|tênÔ" (null = chỗ trống)
 // ========================================================
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, Modal, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { tenChuongHien } from './chuongThitService'; // 🏷 tên chuồng hiển thị
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from './FirebaseConfig';
 import * as NguoiNhap from './nguoiNhap';
@@ -96,7 +98,7 @@ function TheO({ chuong, rong, onPress }) {
             </Text>
           </View>
         )}
-        <Text style={{ fontSize: 10, color: '#8a929a', fontWeight: 'bold' }} numberOfLines={1}>Ô {chuong.tenChuong}</Text>
+        <Text style={{ fontSize: 10, color: '#8a929a', fontWeight: 'bold' }} numberOfLines={1}>{tenChuongHien(chuong.tenChuong)}</Text>
         {chuong.tongSoCon > 0 ? (
           <>
             <Text style={{ fontSize: 19, fontWeight: '900', color: m.chu, lineHeight: 23 }} numberOfLines={1}>{chuong.tongSoCon}</Text>
@@ -310,7 +312,7 @@ export function ModalSapXepSoDo({ visible, danhSachKhu, soDo, onClose }) {
                               {x ? (
                                 <>
                                   <Text style={{ fontSize: 8.5, fontWeight: 'bold', color: mauKhu(x.tenKhu) }} numberOfLines={1}>{tenKhuNgan(x.tenKhu)}</Text>
-                                  <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#1a1f23' }} numberOfLines={1}>Ô {x.tenChuong}</Text>
+                                  <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#1a1f23' }} numberOfLines={1}>{tenChuongHien(x.tenChuong)}</Text>
                                 </>
                               ) : (
                                 <Text style={{ fontSize: 14, color: '#ced4da' }}>+</Text>
@@ -342,7 +344,7 @@ export function ModalSapXepSoDo({ visible, danhSachKhu, soDo, onClose }) {
                         const daCo = daDat.has(khoa);
                         return (
                           <TouchableOpacity key={`chon_${khoa}`} onPress={() => datVao(khoa)} style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 7, backgroundColor: daCo ? '#f8f9fa' : '#ffffff', borderWidth: 1, borderColor: daCo ? '#e9ecef' : mauKhu(k.tenKhu) }}>
-                            <Text style={{ fontSize: 12.5, fontWeight: daCo ? 'normal' : 'bold', color: daCo ? '#8a929a' : '#1a1f23' }}>Ô {c.tenChuong}</Text>
+                            <Text style={{ fontSize: 12.5, fontWeight: daCo ? 'normal' : 'bold', color: daCo ? '#8a929a' : '#1a1f23' }}>{tenChuongHien(c.tenChuong)}</Text>
                           </TouchableOpacity>
                         );
                       })}
@@ -366,7 +368,7 @@ export function ModalSapXepSoDo({ visible, danhSachKhu, soDo, onClose }) {
             </TouchableOpacity>
             {chuaDat.length > 0 && !oChon && (
               <Text style={{ fontSize: 11, color: '#b26a00', textAlign: 'center', marginTop: 2 }}>
-                Còn {chuaDat.length} ô chưa đặt lên sơ đồ: {chuaDat.map((x) => `${tenKhuNgan(x.tenKhu)} Ô ${x.tenChuong}`).join(', ')}
+                Còn {chuaDat.length} ô chưa đặt lên sơ đồ: {chuaDat.map((x) => `${tenKhuNgan(x.tenKhu)} ${tenChuongHien(x.tenChuong)}`).join(', ')}
               </Text>
             )}
 

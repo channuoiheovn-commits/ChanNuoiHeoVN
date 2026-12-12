@@ -1,10 +1,10 @@
 import React from 'react';
-import { 
-  Modal, 
-  View, 
-  Text, 
-  Button 
+import {
+  Modal,
+  View,
+  Button,
 } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 const AgeDefinitionModal = ({ 
   visible, 

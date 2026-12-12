@@ -10,7 +10,8 @@
 // Đặt <KhayThongBaoNho /> 1 lần ở cuối màn hình chính (App.js).
 // ========================================================
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Text, View, Platform } from 'react-native';
+import { Animated, View, Platform } from 'react-native';
+import { Text } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 
 let datThongBao = null; // khay đang hiển thị đăng ký vào đây
 

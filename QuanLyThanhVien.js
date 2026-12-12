@@ -6,9 +6,17 @@
 // ========================================================
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, Modal, FlatList, ActivityIndicator,
-  Alert, KeyboardAvoidingView, Platform, StyleSheet,
+  View,
+  TouchableOpacity,
+  Modal,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signInWithCustomToken } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';

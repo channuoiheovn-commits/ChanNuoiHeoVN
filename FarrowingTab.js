@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, FlatList, TouchableOpacity, Modal, ScrollView, Platform, Alert, Keyboard } from 'react-native';
+import { View, FlatList, TouchableOpacity, Modal, ScrollView, Platform, Alert, Keyboard } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh';
+import { HangAnh } from './AnhChup'; // 📷 // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import BangViecChuongDe, { useViecChuongDe, DaiViecO, ModalViecO, DanhSachViecO, MAU_O_VIEC } from './ViecChuongDe'; // 🐷 việc chuồng đẻ
 import { TomTatHaoHut, ModalNhapHao, ModalCongThem, ModalChiTietHao, chuGhep } from './HaoHutHeoCon'; // 🐖 hao hụt / ghép bầy heo con
 
@@ -402,6 +404,7 @@ const ModalChiTietNaiDe = ({ item, du, onClose, onXemNai }) => {
                       {x.loai === 'HAO' ? `−${x.soCon} con · ${x.lyDo}` : chuGhep(x)}
                     </Text>
                     <Text style={{ fontSize: 11, color: '#5b625e' }}>{x.ngay}{x.nguoi ? ` · ${x.nguoi}` : ''}{x.ghiChu ? ` · ${x.ghiChu}` : ''}</Text>
+                    <HangAnh anh={x.anh} co={36} />
                   </View>
                   <TouchableOpacity
                     onPress={() => x.loai === 'HAO'

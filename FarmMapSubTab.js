@@ -1,10 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  Alert, 
+import {
+  View,
+  TouchableOpacity,
+  Alert,
   ActivityIndicator,
   Dimensions,
   Modal,
@@ -12,14 +10,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   Animated,
-  Easing
+  Easing,
 } from 'react-native';
+import { Text, TextInput } from './ChuCoDinh'; // 🔠 Text / TextInput có chỉnh cỡ chữ theo Cài đặt
 import { parseToDateObject, formatVNDate } from './DateUtils';
 import FarmLogSubForm from './FarmLogSubForm';
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import ChonNgay from './ChonNgay'; // 📅 chọn ngày dạng cửa sổ, giống lúc chọn ngày Phối
 import OKg, { docKg, hienKg } from './OKg'; // ⚖️ tổng kg khi bán / nhập heo mua ngoài
-import { ghiDongMoi, ghiNhieuDong, suaDong, xoaDong, layDongCuaChuong, xoaNhieuDong, taoMaLuanChuyen } from './chuongThitService';
+import { tenChuongHien, ghiDongMoi, ghiNhieuDong, suaDong, xoaDong, layDongCuaChuong, xoaNhieuDong, taoMaLuanChuyen } from './chuongThitService';
 import OChoXepChuong, { CanhBaoChoXepAm } from './ChoXepChuong';
 const SK_DOI_CHIEU = 'DOI_CHIEU'; // (dòng đối chiếu cũ, nếu có, được ẩn khỏi lịch sử)
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,7 +27,9 @@ import NutSuaXoaNhatKy, { timDongCap } from './NutSuaXoaNhatKy'; // ✏️🗑 S
 import { BoLocThoiGian, BO_LOC_MAC_DINH, locTheoThoiGian } from './BoLocThoiGian'; // 📅 Lọc nhật ký theo tuần/tháng/năm
 import { NhanNguoiNhap, chanNeuKhongDuQuyen, laChuTrai, duocThem, duocSuaXoa } from './nguoiNhap';
 import { MaterialCommunityIcons } from '@expo/vector-icons'; // icon nét mảnh cho 4 nút chính ô chuồng
-import { baoNho } from './ThongBaoNho'; // ✅ thông báo nhỏ tự ẩn
+import { baoNho } from './ThongBaoNho';
+import { useChieuCaoBanPhim } from './BanPhim'; // ⌨️ chừa chỗ bàn phím
+import { KhungChupAnh, HangAnh, taiAnhLen, xoaAnhCuaNhieuDong } from './AnhChup'; // 📷 ảnh chụp kèm hao hụt // ✅ thông báo nhỏ tự ẩn
 import { chuKgTheoTuan } from './DuKienCam'; // ⚖️ ≈ kg theo tuần tuổi
 const HIEN_ICON_NUT_CHUONG = true; // đổi thành false nếu muốn quay lại nút chỉ có chữ // ✍️ Hiện "Nhập bởi" + 🔐 quyền
 
@@ -40,7 +41,7 @@ const { width } = Dimensions.get('window');
 const baoSauKhiDong = (tieuDe, noiDung) => baoNho(noiDung || 'Đã lưu', 'ok', 400);
 
 // ========================================================
-// 🐷 CHIA LỊCH SỬ Ô CHUỒNG THEO "LỨA NUÔI" (khách bấm "Xem theo lứa" khi cần)
+// 🐷 CHIA LỊCH SỬ Ô CHUỒNG THEO "LỨA NUÔI" (khách bấm "Lứa hiện tại" khi cần)
 // Lứa CHỈ đổi khi có mốc: tạo ô chuồng (TAO_CHUONG) hoặc khách bấm "Lứa mới" (LUA_MOI).
 // App KHÔNG tự chia lứa (kể cả khi ô về 0 con / xóa hết heo). Heo còn trong ô lúc bấm mốc tính sang lứa mới.
 // Cám / thuốc thuộc lứa đang có lúc ghi; ghi cùng ngày bấm mốc thì tính cho lứa mới.
@@ -66,7 +67,7 @@ export const chiaLuaNuoi = (dsHeo, msCua) => {
   });
   return cacLua; // cũ -> mới; lứa cuối (đang nuôi) có ketThuc = null
 };
-// Thanh nhỏ đầu lịch sử ô chuồng: mặc định hiện TOÀN BỘ lịch sử; khách tự bấm "Xem theo lứa" nếu cần
+// Thanh nhỏ đầu lịch sử chuồng: mặc định hiện LỨA HIỆN TẠI; khách bấm "Xem toàn bộ" để xem hết
 // chipDau: tên nút lứa đang nuôi / lứa sắp vào (null nếu không có); chonIdx: lứa đang chọn (null = chipDau)
 const nutLua = (chon) => ({ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 1, borderColor: chon ? '#0b6e99' : '#dee2e6', backgroundColor: chon ? '#e8f4fa' : '#ffffff' });
 const chuLua = (chon) => ({ fontSize: 11.5, fontWeight: '800', color: chon ? '#0b6e99' : '#495057' });
@@ -76,10 +77,10 @@ const ThanhLuaNuoi = ({ cacLua, xemTheoLua, setXemTheoLua, chonIdx, setLuaXem, c
   return (
     <View style={{ marginBottom: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#1a1f23' }}>{xemTheoLua ? 'Xem theo lứa nuôi' : 'Toàn bộ lịch sử'}</Text>
+        <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#1a1f23' }}>{xemTheoLua ? (chonIdx === null ? 'Lứa hiện tại' : 'Lứa trước') : 'Toàn bộ lịch sử'}</Text>
         <TouchableOpacity onPress={() => { setLuaXem(null); setXemTheoLua(!xemTheoLua); }} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: '#b6dcef', backgroundColor: '#f2f9fd' }}>
-          <Text style={{ fontSize: 11.5, color: '#0b6e99', fontWeight: '800' }}>{xemTheoLua ? 'Xem toàn bộ ✕' : 'Xem theo lứa ›'}</Text>
+          <Text style={{ fontSize: 11.5, color: '#0b6e99', fontWeight: '800' }}>{xemTheoLua ? 'Xem toàn bộ ›' : '‹ Lứa hiện tại'}</Text>
         </TouchableOpacity>
       </View>
       {xemTheoLua && (
@@ -139,6 +140,10 @@ const FarmMapSubTab = ({
     Animated.timing(truotSoDo, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [popupXem]);
   const [moXemDanhSach, setMoXemDanhSach] = useState(false);
+  // 📋 Cách xem chuồng: 'SO_DO' (nút mở sơ đồ trại) | 'DANH_SACH' (xếp theo Khu Chuồng Thịt / Khu Cai Sữa như bản cũ). Nhớ trên máy.
+  const [cheDoXem, setCheDoXem] = useState('SO_DO');
+  useEffect(() => { AsyncStorage.getItem('PIGVN_CHE_DO_XEM_CHUONG').then((v) => { if (v === 'DANH_SACH' || v === 'SO_DO') setCheDoXem(v); }).catch(() => {}); }, []);
+  const doiCheDoXem = (v) => { setCheDoXem(v); AsyncStorage.setItem('PIGVN_CHE_DO_XEM_CHUONG', v).catch(() => {}); };
   useEffect(() => {
     AsyncStorage.getItem('PIGVN_CACH_XEM_O_CHUONG').then((v) => {
       if (!v) return;
@@ -155,10 +160,11 @@ const FarmMapSubTab = ({
   const [selectedChuongGop, setSelectedChuongGop] = useState(null); 
   const [modalSubTab, setModalSubTab] = useState("AN_FORM"); 
   const cuonModalRef = useRef(null); // cuộn tới form khi bấm nút thao tác
+  const banPhim = useChieuCaoBanPhim(); // ⌨️ chừa chỗ bàn phím trong cửa sổ chuồng
   const [luaXem, setLuaXem] = useState(null);       // 🐷 null = lứa đang nuôi; số = lứa trước; 'MO' = đang mở danh sách lứa trước
-  const [xemTheoLua, setXemTheoLua] = useState(false); // false = hiện toàn bộ lịch sử (mặc định)
+  const [xemTheoLua, setXemTheoLua] = useState(true); // true = hiện LỨA HIỆN TẠI (mặc định); false = toàn bộ lịch sử
   // Đổi ô / đổi tab lịch sử -> quay về xem toàn bộ
-  useEffect(() => { setLuaXem(null); setXemTheoLua(false); }, [selectedChuongGop && selectedChuongGop.tenKhu, selectedChuongGop && selectedChuongGop.tenChuong, modalSubTab]);
+  useEffect(() => { setLuaXem(null); setXemTheoLua(true); }, [selectedChuongGop && selectedChuongGop.tenKhu, selectedChuongGop && selectedChuongGop.tenChuong, modalSubTab]);
   const [dongLichSuMo, setDongLichSuMo] = useState(null); // id dòng lịch sử heo đang mở xem ghi chú / sửa / xóa
   const [tabNhatKyToanTrai, setTabNhatKyToanTrai] = useState("QUAN_SO");
   const [locLoaiNhatKy, setLocLoaiNhatKy] = useState(null); // bấm ô Nhập / Bán / Hao hụt để chỉ xem loại đó (null = tất cả)
@@ -179,6 +185,8 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
   const [soHeoInput, setSoHeoInput] = useState("");
   const [tuanTuoiInput, setTuanTuoiInput] = useState("");
   const [ghiChuInput, setGhiChuInput] = useState(""); 
+  const [anhHaoO, setAnhHaoO] = useState([]); // 📷 ảnh chụp khi Hao hụt trong ô chuồng
+  useEffect(() => { setAnhHaoO([]); }, [selectedChuongGop && selectedChuongGop.tenChuong, selectedChuongGop && selectedChuongGop.tenKhu]); // đổi ô -> bỏ ảnh chưa lưu
   const [editingRowId, setEditingRowId] = useState(null); 
   const [isSending, setIsSaving] = useState(false);
 
@@ -229,7 +237,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
 
   // 📋 VẼ 1 DÒNG NHẬT KÝ GỌN: vạch màu + tên loại + (ngày · tuần · người) + số bên phải; chạm để xem ghi chú, sửa, xóa
   const tenNguoiNhapGon = (log) => (log && log.nguoiNhap ? (log.nguoiNhap === 'CHU' ? 'Chủ trại' : (log.tenNguoiNhap ? `${log.nguoiNhap} – ${log.tenNguoiNhap}` : log.nguoiNhap)) : '');
-  const tenOGon = (log) => (log.tenKhu === 'CHO_XEP' ? 'Ô heo chưa sắp xếp chuồng' : `${log.tenKhu} - Ô ${log.tenChuong}`);
+  const tenOGon = (log) => (log.tenKhu === 'CHO_XEP' ? 'Ô heo chưa sắp xếp chuồng' : `${log.tenKhu} - ${tenChuongHien(log.tenChuong)}`);
   const msNgayNhatKy = (log) => { const d = parseToDateObject(log.ngayNhapChuong); return d ? d.getTime() : 0; };
   const sapXepMoiNhat = (mang) => mang.sort((x, y) => (msNgayNhatKy(y) - msNgayNhatKy(x)) || String(y.id || '').localeCompare(String(x.id || '')));
   const veDanhSachNhatKyGon = (mang, moTa, loaiSuaXoa, tienTo) => {
@@ -254,7 +262,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
               <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: m.mau, marginRight: 9 }} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 13, color: '#1a1f23' }} numberOfLines={1}>
-                  <Text style={{ fontWeight: 'bold' }}>{m.ten}</Text>{m.noi ? <Text style={{ color: '#495057' }}>{`  ·  ${m.noi}`}</Text> : null}
+                  <Text style={{ fontWeight: 'bold' }}>{m.ten}{Array.isArray(log.anh) && log.anh.length ? `  📷${log.anh.length}` : ''}</Text>{m.noi ? <Text style={{ color: '#495057' }}>{`  ·  ${m.noi}`}</Text> : null}
                 </Text>
                 <Text style={{ fontSize: 11, color: '#8a929a', marginTop: 1 }} numberOfLines={1}>
                   {[ngay, m.phu, nguoi].filter(Boolean).join('  ·  ')}
@@ -265,6 +273,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
             {dangMo && (
               <View style={{ marginTop: 6, marginLeft: 12 }}>
                 <Text style={{ fontSize: 11.5, color: '#495057', lineHeight: 16 }}>{log.ghiChu ? log.ghiChu : 'Không có ghi chú'}</Text>
+                <HangAnh anh={log.anh} />
                 <NhanNguoiNhap item={log} nhan="Người tạo" style={{ fontSize: 10.5 }} />
                 {log.banCu ? (
                   duocSuaXoa(log._goc) && (
@@ -339,8 +348,9 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
   // 📡 LENH MANG 1: KHI TAO O CHUONG TRONG MOI (GHI THANG LEN FIRESTORE, CLOUD FUNCTION TU DONG DONG BO SANG SHEET)
   const handleTaoChuongMoiTinh = () => {
     if (chanNeuKhongDuQuyen('them')) return; // 🔐
-    if (!maChuongMoiInput.trim()) {
-      return Alert.alert("Thông báo", "Vui lòng nhập tên/số mã chuồng muốn khởi tạo trước!");
+    const tenDayDu = maChuongMoiInput.trim(); // khách tự đặt tên theo ý (VD: Chuồng 6, Ô 6, Dãy A)
+    if (!tenDayDu) {
+      return Alert.alert("Thông báo", "Vui lòng nhập tên/số chuồng muốn tạo trước!");
     }
     setIsCreatingRoom(true);
     if (typeof setDongBoStatus === 'function') setDongBoStatus("⏳ Đang tạo chuồng mới...");
@@ -351,13 +361,13 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
 
     // 🚀 MỎ NEO KHỞI TẠO: Ghim cứng nhãn TAO_CHUONG vào suKienHeoThit (cột K trên Sheet) ngay từ giây phút ô chuồng được khai sinh
     ghiDongMoi({
-      userEmail, tenKhu: khuChuan, tenChuong: maChuongMoiInput.trim(),
+      userEmail, tenKhu: khuChuan, tenChuong: tenDayDu,
       soCon: 0, tuanTuoi: 0, ngayNhapChuong: chuoiNgayHnay, ghiChu: ghiChuChuan,
       soBaoCam: 0, soLieuVaccine: 0, suKienHeoThit: "TAO_CHUONG"
     }).then(chuongTrongLocal => {
       setIsCreatingRoom(false);
       if (typeof setDongBoStatus === 'function') setDongBoStatus("✅ Đã dựng chuồng trống!");
-      baoNho(`Đã tạo ô ${maChuongMoiInput.trim()} · Khu ${khuChuan}`, 'ok', 400);
+      baoNho(`Đã tạo ${tenDayDu} · Khu ${khuChuan}`, 'ok', 400);
       if (typeof setDanhSachChuongThit === 'function') { setDanhSachChuongThit(prev => [...(Array.isArray(prev) ? prev : []), chuongTrongLocal]); }
       setMaChuongMoiInput(""); setGhiChuMoiInput(""); setIsCreateFormOpen(false);
     }).catch(() => {
@@ -447,7 +457,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
         }])
           .then((cacDong) => {
             if (typeof setDanhSachChuongThit === 'function') setDanhSachChuongThit((prev) => [...(Array.isArray(prev) ? prev : []), ...cacDong]);
-            baoNho(`Ô ${chuong}: đã bắt đầu lứa mới`);
+            baoNho(`${tenChuongHien(chuong)}: đã bắt đầu lứa mới`);
           })
           .catch(() => Alert.alert('Lỗi', 'Chưa lưu được, vui lòng kiểm tra mạng và thử lại.'));
       } }]
@@ -529,7 +539,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
     ghiNhieuDong([dongTruGui, dongCongGui])
     .then(cacDongDaGhi => {
       setIsSaving(false);
-      baoSauKhiDong("Thành công 🚚", `Đã luân chuyển ${soConChuyenGui} heo sang Ô ${chuongDichInput.trim()} Khu ${khuDichInput}.`);
+      baoSauKhiDong("Thành công 🚚", `Đã luân chuyển ${soConChuyenGui} heo sang ${tenChuongHien(chuongDichInput.trim())} Khu ${khuDichInput}.`);
 
       if (typeof setDanhSachChuongThit === 'function') {
         setDanhSachChuongThit(prev => [...(Array.isArray(prev) ? prev : []), ...cacDongDaGhi]);
@@ -550,10 +560,10 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
     if (!chuongCanXoaKhaiTu) return;
     setIsSaving(true);
     layDongCuaChuong(userEmail, khuCanXoaKhaiTu, chuongCanXoaKhaiTu)
-    .then(cacDong => xoaNhieuDong(cacDong.map(d => d.id)))
+    .then(cacDong => xoaNhieuDong(cacDong.map(d => d.id)).then(() => { xoaAnhCuaNhieuDong(cacDong); })) // 📷 xóa luôn ảnh của ô
     .then(() => {
       setIsSaving(false);
-      Alert.alert("Đã xóa hoàn toàn ❌", `Ô chuồng số [ ${chuongCanXoaKhaiTu} ] đã được xóa sạch khỏi sơ đồ trại.`);
+      Alert.alert("Đã xóa hoàn toàn ❌", `[ ${tenChuongHien(chuongCanXoaKhaiTu)} ] đã được xóa sạch khỏi sơ đồ trại.`);
       if (typeof setDanhSachChuongThit === 'function') { setDanhSachChuongThit(prev => (Array.isArray(prev) ? prev : []).filter(c => !(c && c.tenChuong?.toString().trim() === chuongCanXoaKhaiTu && c.tenKhu?.toString().trim() === khuCanXoaKhaiTu))); }
       setIsActionModalVisible(false);
       setSelectedChuongGop(null);
@@ -581,8 +591,8 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
         if (maHangMucGiaoChuyen === "VAT_TU") return laDongVatTuTrenMay(d);   // Xóa vật tư thì giữ lại dòng quân số đàn
         if (maHangMucGiaoChuyen === "QUAN_SO") return !laDongVatTuTrenMay(d); // Xóa quân số thì giữ lại dòng vật tư cám thuốc
         return false;
-      }).map(d => d.id);
-      return xoaNhieuDong(cacIdCanXoa);
+      });
+      return xoaNhieuDong(cacIdCanXoa.map(d => d.id)).then(() => { xoaAnhCuaNhieuDong(cacIdCanXoa); }); // 📷
     })
     .then(() => {
       setIsSaving(false);
@@ -810,16 +820,29 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
           {/* 🔲 Khung viền bọc phần Ô chuồng: tách khỏi báo cáo heo thịt phía trên và nhật ký phía dưới */}
           <View style={{ borderWidth: 1.5, borderColor: '#d0d7de', borderRadius: 14, paddingTop: 12, paddingHorizontal: 10, paddingBottom: 0, backgroundColor: '#fbfcfd', marginTop: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingLeft: 2 }}>
-            <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#1a1f23' }}>QUẢN LÝ THEO Ô CHUỒNG</Text>
+            <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#1a1f23' }}>QUẢN LÝ THEO CHUỒNG</Text>
             <View style={{ flexDirection: 'row', gap: 14 }}>
               {duocThem() && (
                 <TouchableOpacity onPress={() => { setMaChuongMoiInput(""); setIsCreateFormOpen(true); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Text style={{ fontSize: 11.5, fontWeight: 'bold', color: '#137333' }}>+ Tạo ô chuồng</Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: 'bold', color: '#137333' }}>+ Tạo chuồng</Text>
                 </TouchableOpacity>
               )}
             </View>
           </View>
-          <Text style={{ fontSize: 11, color: '#8a929a', marginBottom: 10, paddingLeft: 2 }}>Bấm vào ô để Nhập heo / Bán heo / Hao hụt / Luân chuyển</Text>
+          <Text style={{ fontSize: 11, color: '#8a929a', marginBottom: 8, paddingLeft: 2 }}>Bấm vào chuồng để Nhập heo / Bán heo / Hao hụt / Luân chuyển</Text>
+          {/* 📋 Chọn cách xem: Sơ đồ / Danh sách (nhớ trên máy này) */}
+          <View style={{ flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: '#eef0f2', borderRadius: 9, padding: 3, marginBottom: 12, marginLeft: 2 }}>
+            {[{ ma: 'SO_DO', ten: 'Sơ đồ', icon: 'view-grid-outline' }, { ma: 'DANH_SACH', ten: 'Danh sách', icon: 'format-list-bulleted' }].map((x) => {
+              const chon = cheDoXem === x.ma;
+              return (
+                <TouchableOpacity key={x.ma} activeOpacity={0.7} onPress={() => doiCheDoXem(x.ma)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 7, backgroundColor: chon ? '#ffffff' : 'transparent', elevation: chon ? 1 : 0, shadowColor: '#000', shadowOpacity: chon ? 0.08 : 0, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } }}>
+                  <MaterialCommunityIcons name={x.icon} size={15} color={chon ? '#0056b3' : '#6c757d'} />
+                  <Text style={{ fontSize: 12, fontWeight: 'bold', color: chon ? '#0056b3' : '#6c757d' }}>{x.ten}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
           {/* ========================================== */}
           {/* ➕ POPUP TẠO Ô CHUỒNG MỚI */}
           {/* ========================================== */}
@@ -830,9 +853,9 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
             const khuDangChon = danhSachPhanKhuHienThi.find((k) => k.tenKhu === tenKhuMoiInput);
             const oDaCo = khuDangChon ? khuDangChon.danhSachChuongCuaKhu.map((c) => String(c.tenChuong)) : [];
             const tenMoi = maChuongMoiInput.trim();
-            const biTrung = tenMoi !== '' && oDaCo.some((t) => t.toLowerCase() === tenMoi.toLowerCase());
-            // Gợi ý số ô kế tiếp: lớn nhất trong các ô đặt tên bằng số + 1
-            const cacSo = oDaCo.filter((t) => /^\d+$/.test(t)).map((t) => parseInt(t, 10));
+            const biTrung = tenMoi !== '' && oDaCo.some((t) => tenChuongHien(t).toLowerCase() === tenChuongHien(tenMoi).toLowerCase());
+            // Gợi ý số kế tiếp: số lớn nhất ở cuối tên các chuồng đã có + 1
+            const cacSo = oDaCo.map((t) => { const m = String(t).match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : null; }).filter((n) => n !== null);
             const goiY = String((cacSo.length ? Math.max(...cacSo) : 0) + 1);
             const dong = () => { if (!isCreatingRoom) { setIsCreateFormOpen(false); setMaChuongMoiInput(""); } };
             return (
@@ -841,14 +864,14 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                   <TouchableOpacity activeOpacity={1} onPress={dong} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }}>
                     <TouchableOpacity activeOpacity={1} style={{ backgroundColor: '#ffffff', borderRadius: 16, padding: 16 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                        <Text style={{ fontSize: 17, fontWeight: '900', color: '#1a1f23' }}>Tạo ô chuồng mới</Text>
+                        <Text style={{ fontSize: 17, fontWeight: '900', color: '#1a1f23' }}>Tạo chuồng mới</Text>
                         <TouchableOpacity onPress={dong} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                           <Text style={{ fontSize: 18, color: '#8a929a', fontWeight: 'bold' }}>✕</Text>
                         </TouchableOpacity>
                       </View>
 
                       {/* Bước 1: chọn khu */}
-                      <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 6 }}>1. Ô này thuộc khu nào?</Text>
+                      <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 6 }}>1. Chuồng này thuộc khu nào?</Text>
                       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
                         {[{ ten: 'Cai Sữa', mau: '#e65100', nen: '#fff3e0' }, { ten: 'Chuồng Thịt', mau: '#0056b3', nen: '#e7f1ff' }].map((k) => {
                           const chon = tenKhuMoiInput === k.ten;
@@ -857,29 +880,32 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                             <TouchableOpacity key={k.ten} activeOpacity={0.7} onPress={() => setTenKhuMoiInput(k.ten)}
                               style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: chon ? k.nen : '#f8f9fa', borderWidth: chon ? 2 : 1, borderColor: chon ? k.mau : '#dee2e6' }}>
                               <Text style={{ fontSize: 13.5, fontWeight: '900', color: chon ? k.mau : '#495057' }}>{k.ten}</Text>
-                              <Text style={{ fontSize: 10.5, color: '#8a929a', marginTop: 2 }}>Đang có {soO} ô</Text>
+                              <Text style={{ fontSize: 10.5, color: '#8a929a', marginTop: 2 }}>Đang có {soO} chuồng</Text>
                             </TouchableOpacity>
                           );
                         })}
                       </View>
 
                       {/* Bước 2: tên / số ô */}
-                      <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 6 }}>2. Tên hoặc số của ô</Text>
+                      <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 6 }}>2. Tên chuồng</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={{ fontSize: 16, fontWeight: '900', color: mau }}>Ô</Text>
                         <TextInput value={maChuongMoiInput} onChangeText={setMaChuongMoiInput} editable={!isCreatingRoom}
-                          placeholder={`VD: ${goiY}`} placeholderTextColor="#adb5bd" autoFocus
+                          placeholder={`VD: Chuồng ${goiY} hoặc Ô ${goiY}`} placeholderTextColor="#adb5bd" autoFocus
                           style={{ flex: 1, height: 46, borderWidth: 1.5, borderColor: biTrung ? '#dc3545' : (tenMoi ? mau : '#ced4da'), borderRadius: 10, paddingHorizontal: 12, fontSize: 16, fontWeight: '900', color: '#111111', backgroundColor: '#ffffff' }} />
                       </View>
                       {biTrung ? (
-                        <Text style={{ fontSize: 11.5, color: '#dc3545', marginTop: 5 }}>Khu {tenKhuMoiInput} đã có Ô {tenMoi}. Hãy đặt tên khác.</Text>
+                        <Text style={{ fontSize: 11.5, color: '#dc3545', marginTop: 5 }}>Khu {tenKhuMoiInput} đã có {tenChuongHien(tenMoi)}. Hãy đặt tên khác.</Text>
                       ) : (
-                        <TouchableOpacity onPress={() => setMaChuongMoiInput(goiY)} style={{ alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, backgroundColor: nen }}>
-                          <Text style={{ fontSize: 11.5, fontWeight: 'bold', color: mau }}>Gợi ý: Ô {goiY}</Text>
-                        </TouchableOpacity>
+                        <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                          {[`Chuồng ${goiY}`, `Ô ${goiY}`].map((g) => (
+                            <TouchableOpacity key={g} onPress={() => setMaChuongMoiInput(g)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, backgroundColor: nen }}>
+                              <Text style={{ fontSize: 11.5, fontWeight: 'bold', color: mau }}>{g}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
                       )}
                       {oDaCo.length > 0 && (
-                        <Text style={{ fontSize: 10.5, color: '#8a929a', marginTop: 8 }} numberOfLines={2}>Đã có: {oDaCo.map((t) => `Ô ${t}`).join(', ')}</Text>
+                        <Text style={{ fontSize: 10.5, color: '#8a929a', marginTop: 8 }} numberOfLines={2}>Đã có: {oDaCo.map((t) => tenChuongHien(t)).join(', ')}</Text>
                       )}
 
                       {/* Xem trước ô sẽ tạo */}
@@ -887,10 +913,10 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 10, borderRadius: 12, backgroundColor: '#f8f9fa' }}>
                           <View style={{ width: 70, minHeight: 62, borderRadius: 8, borderWidth: 1.5, borderColor: '#dee2e6', backgroundColor: '#f1f3f5', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: mau }} />
-                            <Text style={{ fontSize: 10, color: '#8a929a', fontWeight: 'bold' }} numberOfLines={1}>Ô {tenMoi}</Text>
+                            <Text style={{ fontSize: 10, color: '#8a929a', fontWeight: 'bold' }} numberOfLines={1}>{tenChuongHien(tenMoi)}</Text>
                             <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#adb5bd', marginTop: 2 }}>Trống</Text>
                           </View>
-                          <Text style={{ flex: 1, fontSize: 12, color: '#495057' }}>Ô mới sẽ trống, nằm trong khu {tenKhuMoiInput}. Sau đó bấm vào ô để nhập heo.</Text>
+                          <Text style={{ flex: 1, fontSize: 12, color: '#495057' }}>Chuồng mới sẽ trống, nằm trong khu {tenKhuMoiInput}. Sau đó bấm vào chuồng để nhập heo.</Text>
                         </View>
                       )}
 
@@ -901,7 +927,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                         <TouchableOpacity onPress={handleTaoChuongMoiTinh} disabled={isCreatingRoom || biTrung || tenMoi === ''}
                           style={{ flex: 1.4, paddingVertical: 13, borderRadius: 10, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6, backgroundColor: (biTrung || tenMoi === '') ? '#ced4da' : mau }}>
                           {isCreatingRoom && <ActivityIndicator size="small" color="#ffffff" />}
-                          <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#ffffff' }}>TẠO Ô</Text>
+                          <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#ffffff' }}>TẠO CHUỒNG</Text>
                         </TouchableOpacity>
                       </View>
                     </TouchableOpacity>
@@ -933,8 +959,60 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
             );
           })()}
 
+          {/* 📋 DẠNG DANH SÁCH (như bản cũ): chia Khu Chuồng Thịt / Khu Cai Sữa, mỗi chuồng 1 thẻ */}
+          {cheDoXem === 'DANH_SACH' && (() => {
+            const tongKhu = (k) => (k.danhSachChuongCuaKhu || []).reduce((a, c) => a + (Number(c.tongSoCon) || 0), 0);
+            const tongTatCa = danhSachPhanKhuHienThi.reduce((a, k) => a + tongKhu(k), 0);
+            if (!danhSachPhanKhuHienThi.length) {
+              return <Text style={{ fontSize: 12, color: '#8a929a', fontStyle: 'italic', textAlign: 'center', paddingVertical: 16 }}>Chưa có chuồng nào. Bấm "+ Tạo chuồng" để bắt đầu.</Text>;
+            }
+            return (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#1a1f23', marginBottom: 10, paddingLeft: 2 }}>{`KHU CHUỒNG THỊT + KHU CAI SỮA (Tổng ${tongTatCa} con)`}</Text>
+                {danhSachPhanKhuHienThi.map((khuVuc, kIdx) => {
+                  const laCai = String(khuVuc.tenKhu || '').includes('Cai');
+                  return (
+                    <View key={`ds_khu_${khuVuc.tenKhu}_${kIdx}`} style={{ marginBottom: 12, backgroundColor: '#fdfdfd', borderWidth: 1, borderColor: '#e9ecef', borderRadius: 12, padding: 12 }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '900', color: laCai ? '#e65100' : '#0056b3', marginBottom: 12, backgroundColor: laCai ? '#fff3cd' : '#e7f1ff', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 5, alignSelf: 'flex-start' }}>
+                        {`⚡ KHU: ${String(khuVuc.tenKhu || '').toUpperCase()} ( Tổng : ${tongKhu(khuVuc)} Heo )`}
+                      </Text>
+                      <View style={{ gap: 8 }}>
+                        {(khuVuc.danhSachChuongCuaKhu || []).map((chuong, idx) => {
+                          const coHeo = Number(chuong.tongSoCon) > 0;
+                          const tuan = Array.isArray(chuong.mangTuanTuoi) ? chuong.mangTuanTuoi : [];
+                          const vx = Array.isArray(chuong.lichVacXinMatTien) ? chuong.lichVacXinMatTien : [];
+                          return (
+                            <TouchableOpacity key={`ds_chuong_${chuong.tenChuong}_${idx}`} activeOpacity={0.7} onPress={() => moOChuong(chuong)}
+                              style={{ padding: 12, backgroundColor: coHeo ? '#ffffff' : '#f8f9fa', borderWidth: 1, borderColor: coHeo ? '#ffe0b2' : '#e9ecef', borderRadius: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.03, shadowRadius: 2, elevation: 1 }}>
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Text style={{ fontSize: 14, fontWeight: '900', color: '#111111' }}>{tenChuongHien(chuong.tenChuong)}</Text>
+                                <Text style={{ fontSize: 13.5, fontWeight: '800', color: coHeo ? '#137333' : '#adb5bd' }}>{coHeo ? `${chuong.tongSoCon} Con` : 'Chuồng Trống'}</Text>
+                              </View>
+                              {coHeo && (tuan.length > 0 || vx.length > 0) && (
+                                <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: '#f1f3f5', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                                  {tuan.length > 0 && (
+                                    <Text style={{ fontSize: 10.5, color: '#e65100', fontWeight: '700', backgroundColor: '#fff0e6', paddingHorizontal: 6, paddingVertical: 2.5, borderRadius: 4 }}>{`Tuần Tuổi: ${tuan.join(', ')}`}</Text>
+                                  )}
+                                  {vx.map((tenMui, vIdx) => (
+                                    <View key={`ds_vx_${vIdx}`} style={{ paddingVertical: 2, paddingHorizontal: 6, backgroundColor: '#f5f0ff', borderRadius: 4, borderWidth: 0.5, borderColor: '#d6c4ff' }}>
+                                      <Text style={{ fontSize: 9, fontWeight: '800', color: '#6741d9' }}>{`💉 ${tenMui}`}</Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            );
+          })()}
+
           {/* 🗺 SƠ ĐỒ TRẠI: trại đã sắp xếp thì theo sơ đồ đó, chưa thì tự xếp theo khu và số ô */}
-          {(() => {
+          {cheDoXem === 'SO_DO' && (() => {
             const soO = danhSachPhanKhuHienThi.reduce((a, k) => a + (k.danhSachChuongCuaKhu || []).length, 0);
             return (
               <TouchableOpacity activeOpacity={0.7} onPress={() => setPopupXem('SO_DO')}
@@ -942,7 +1020,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                 <MaterialCommunityIcons name="view-grid-outline" size={26} color="#0056b3" />
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={{ fontSize: 14, fontWeight: '900', color: '#1a1f23' }}>Sơ đồ trại</Text>
-                  <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 1 }}>{`${soO} ô chuồng · ${tongHeoKhuChuongThit + tongHeoKhuCaiSua} con`}</Text>
+                  <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 1 }}>{`${soO} chuồng · ${tongHeoKhuChuongThit + tongHeoKhuCaiSua} con`}</Text>
                 </View>
                 <Text style={{ fontSize: 12.5, fontWeight: 'bold', color: '#0056b3' }}>Mở ›</Text>
               </TouchableOpacity>
@@ -963,7 +1041,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                 <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, marginBottom: 8 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 17, fontWeight: '900', color: '#1a1f23' }}>Sơ đồ trại</Text>
-                    <Text style={{ fontSize: 11.5, color: '#6c757d' }}>{`${tongHeoKhuChuongThit + tongHeoKhuCaiSua} con · chạm vào ô để thao tác`}</Text>
+                    <Text style={{ fontSize: 11.5, color: '#6c757d' }}>{`${tongHeoKhuChuongThit + tongHeoKhuCaiSua} con · chạm vào chuồng để thao tác`}</Text>
                   </View>
                   {laChuTrai() && (
                     <TouchableOpacity onPress={() => { setMoPopupSoDo(false); setTimeout(() => setMoSapXepSoDo(true), 250); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ marginRight: 16 }}>
@@ -995,8 +1073,9 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
             animationType="fade" transparent={true} visible={isActionModalVisible}
             onRequestClose={() => { setIsActionModalVisible(false); setSelectedChuongGop(null); setEditingRowId(null); setSoHeoInput(""); setTuanTuoiInput(""); setTenKhuInput(""); setGhiChuInput(""); }}
           >
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'center', alignItems: 'center' }}>
-              <ScrollView ref={cuonModalRef} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 14, width: width }} keyboardShouldPersistTaps="handled">
+            <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'center', alignItems: 'center' }}>
+              {/* ⌨️ Bàn phím mở: chừa đúng chiều cao bàn phím phía dưới -> vẫn vuốt lên tới ô ghi chú được */}
+              <ScrollView ref={cuonModalRef} contentContainerStyle={{ flexGrow: 1, justifyContent: banPhim ? 'flex-start' : 'center', padding: 14, paddingTop: banPhim ? (Platform.OS === 'ios' ? 50 : 24) : 14, paddingBottom: 14 + banPhim, width: width }} keyboardShouldPersistTaps="handled">
                 <View style={{ width: '94%', alignSelf: 'center', backgroundColor: '#ffffff', borderRadius: 16, padding: 14, elevation: 5 }}>
                   
                                    {/* ========================================== */}
@@ -1028,7 +1107,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                           ) : (
                               <View>
                                 <Text style={{ fontSize: 14, fontWeight: '900', color: mauKhu }}>
-                                  {`${selectedChuongGop?.tenKhu || ''} · Ô ${selectedChuongGop?.tenChuong || ''}`}
+                                  {`${selectedChuongGop?.tenKhu || ''} · ${tenChuongHien(selectedChuongGop?.tenChuong)}`}
                                 </Text>
                                 <Text style={{ fontSize: 22, fontWeight: '900', color: '#1a1f23', marginTop: 1 }}>
                                   {Math.max(0, Number(selectedChuongGop?.tongSoCon) || 0)} con
@@ -1203,7 +1282,7 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                         const NUT_CHINH = [
                           { tab: 'NHAP_HEO', ten: HIEN_ICON_NUT_CHUONG ? 'Nhập Heo' : '+ Nhập Heo', icon: 'plus-circle-outline', mau: '#007bff', xoa: () => { setTongKgInput(''); setNguonNhapHeo(tongChoXep > 0 ? 'CHO_XEP' : 'MUA'); setTuanChuyenDuocChon(""); setSoHeoInput(""); setTuanTuoiInput(""); setGhiChuInput(""); } },
                           { tab: 'BAN_HEO', ten: 'Bán Heo', icon: 'cash-multiple', mau: '#28a745', xoa: () => { setTongKgInput(''); setSoHeoInput(""); setTuanTuoiInput(""); setGhiChuInput(""); } },
-                          { tab: 'HAO_HUT', ten: 'Hao Hụt', icon: 'minus-circle-outline', mau: '#dc3545', xoa: () => { setSoHeoInput(""); setTuanTuoiInput(""); setGhiChuInput(""); } },
+                          { tab: 'HAO_HUT', ten: 'Hao Hụt', icon: 'minus-circle-outline', mau: '#dc3545', xoa: () => { setSoHeoInput(""); setTuanTuoiInput(""); setGhiChuInput(""); setAnhHaoO([]); } },
                           { tab: 'LUAN_CHUYEN', ten: 'Luân Chuyển', icon: 'swap-horizontal', mau: '#e65100', xoa: () => { setSoHeoChuyenInput(""); setChuongDichInput(""); } },
                           { tab: 'XOA_HEO', ten: 'Xóa Heo', icon: 'delete-outline', mau: '#6c757d', xoa: () => { setXoaToanBo(false); setSoHeoInput(""); setTuanTuoiInput(""); setGhiChuInput(""); } },
                         ];
@@ -1400,7 +1479,8 @@ const [soDongNhatKyCam, setSoDongNhatKyCam] = useState(15);
                           </>)}
 
                           <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#495057', marginBottom: 4 }}>Ghi chú (nếu có):</Text>
-                          <TextInput multiline style={{ minHeight: 42, borderWidth: 1, borderColor: '#dee2e6', borderRadius: 10, backgroundColor: '#ffffff', paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12, fontSize: 13.5, color: '#111111', textAlignVertical: 'top' }} value={ghiChuInput} onChangeText={setGhiChuInput} placeholder={modalSubTab === 'BAN_HEO' ? 'VD: bán cho thương lái A, giá...' : modalSubTab === 'HAO_HUT' ? 'VD: tiêu chảy, viêm phổi...' : modalSubTab === 'NHAP_HEO' ? 'VD: mua từ trại B...' : 'Ghi chú thêm...'} placeholderTextColor="#999999" />
+                          <TextInput multiline style={{ minHeight: 42, borderWidth: 1, borderColor: '#dee2e6', borderRadius: 10, backgroundColor: '#ffffff', paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12, fontSize: 13.5, color: '#111111', textAlignVertical: 'top' }} value={ghiChuInput} onChangeText={setGhiChuInput} onFocus={() => setTimeout(() => { if (cuonModalRef.current) cuonModalRef.current.scrollToEnd({ animated: true }); }, 300)} placeholder={modalSubTab === 'BAN_HEO' ? 'VD: bán cho thương lái A, giá...' : modalSubTab === 'HAO_HUT' ? 'VD: tiêu chảy, viêm phổi...' : modalSubTab === 'NHAP_HEO' ? 'VD: mua từ trại B...' : 'Ghi chú thêm...'} placeholderTextColor="#999999" />
+                          {modalSubTab === "HAO_HUT" && <View style={{ marginTop: -6, marginBottom: 10 }}><KhungChupAnh anh={anhHaoO} setAnh={setAnhHaoO} mau="#dc3545" /></View>}
 
                           {/* 6. NÚT KÍCH LỆNH LƯU CHỐT SỔ SỐ ÂM ĐÍCH DANH THEO TUẦN */}
                           <TouchableOpacity 
@@ -1537,10 +1617,16 @@ if (tuoiGhiSo < 1) {
                             const cacDong = [{ ...khongTruBaoCao, soCon: -soXoaHeoCu, ghiChu: `${chuoiGhiChuGuiGoc} (heo nhập cũ, không trừ báo cáo)` }];
                             if (quanSoGoc - soXoaHeoCu > 0) cacDong.push({ ...dongGoc, soCon: -(quanSoGoc - soXoaHeoCu) });
                             tacVu = ghiNhieuDong(cacDong).then((ds) => ds[ds.length - 1]);
+                          } else if (modalSubTab === "HAO_HUT" && anhHaoO.length) {
+                            // 📷 Tải ảnh lên trước; mạng lỗi -> vẫn lưu hao hụt, báo ảnh chưa gửi được
+                            tacVu = taiAnhLen(anhHaoO, 'hao_heo_thit')
+                              .then((anh) => ghiDongMoi({ ...dongGoc, anh }))
+                              .catch((e) => ghiDongMoi(dongGoc).then((d) => { setTimeout(() => Alert.alert('Chưa gửi được ảnh', 'Hao hụt đã lưu, nhưng ảnh chưa gửi lên được (mạng yếu hoặc chưa bật lưu ảnh).'), 900); return d; }));
                           } else {
                             tacVu = ghiDongMoi(dongGoc);
                           }
                           tacVu.then(dongMoiHoanThien => {
+                            setAnhHaoO([]);
                             setTongKgInput('');
                             setIsSaving(false);
                             baoSauKhiDong("Thành công 🎉");
@@ -1634,7 +1720,7 @@ if (tuoiGhiSo < 1) {
                         if (danhSachChuongGoiY.length === 0) return <Text style={{ fontSize: 10, color: '#7f8c8d', fontStyle: 'italic', paddingVertical: 4 }}>Khu vực {khuDichInput} hiện tại chưa khởi tạo ô trống nào.</Text>;
                         return (
                           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 8, backgroundColor: '#ffffff', padding: 5, borderRadius: 6, borderWidth: 0.5, borderColor: '#b1dcfa' }}>
-                            {danhSachChuongGoiY.map((soChuongGoiY, sIdx) => { const laChon = chuongDichInput === soChuongGoiY; return (<TouchableOpacity key={`node_goi_y_${soChuongGoiY}_${sIdx}`} activeOpacity={0.6} onPress={() => setChuongDichInput(soChuongGoiY)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, backgroundColor: laChon ? '#e67e22' : '#f8f9fa', borderWidth: 1, borderColor: laChon ? '#e67e22' : '#dee2e6' }}><Text style={{ fontSize: 10.5, fontWeight: 'bold', color: laChon ? '#ffffff' : '#333333' }}>{`Ô ${soChuongGoiY}`}</Text></TouchableOpacity>); })}
+                            {danhSachChuongGoiY.map((soChuongGoiY, sIdx) => { const laChon = chuongDichInput === soChuongGoiY; return (<TouchableOpacity key={`node_goi_y_${soChuongGoiY}_${sIdx}`} activeOpacity={0.6} onPress={() => setChuongDichInput(soChuongGoiY)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, backgroundColor: laChon ? '#e67e22' : '#f8f9fa', borderWidth: 1, borderColor: laChon ? '#e67e22' : '#dee2e6' }}><Text style={{ fontSize: 10.5, fontWeight: 'bold', color: laChon ? '#ffffff' : '#333333' }}>{tenChuongHien(soChuongGoiY)}</Text></TouchableOpacity>); })}
                           </View>
                         );
                       })()}
@@ -1697,8 +1783,8 @@ if (tuoiGhiSo < 1) {
                           const tuoiGocLucVao = Number(bayGocMocDoc.tuanTuoi) || 4;
                           const ngayNhapGocCuaLo = bayGocMocDoc.ngayNhapChuong || formatVNDate(new Date());
 
-                          const ghiChuTru = `🚚 Đuổi lứa ${tuanChuyenDuocChon}T sang Khu ${khuDichInput} - Ô ${chuongDichInput}`;
-                          const ghiChuCong = `🚚 Nhận lứa ${tuanChuyenDuocChon}T từ Khu ${khuNguon} - Ô ${chuongNguon}`;
+                          const ghiChuTru = `🚚 Đuổi lứa ${tuanChuyenDuocChon}T sang Khu ${khuDichInput} - ${tenChuongHien(chuongDichInput)}`;
+                          const ghiChuCong = `🚚 Nhận lứa ${tuanChuyenDuocChon}T từ Khu ${khuNguon} - ${tenChuongHien(chuongNguon)}`;
 
                           const maLuanChuyen = taoMaLuanChuyen(); // 🔗 nối 2 dòng: sửa / xóa luôn đi cùng nhau
                           const dongTruDieuChuyen = { userEmail, tenKhu: khuNguon, tenChuong: chuongNguon, soCon: -soConChuyen, tuanTuoi: tuoiLucChuyen, ngayNhapChuong: chuoiNgayHomNay, ghiChu: ghiChuTru, soBaoCam: 0, soLieuVaccine: 0, suKienHeoThit: "LUAN_CHUYEN", maLuanChuyen };
@@ -1729,8 +1815,8 @@ if (tuoiGhiSo < 1) {
                               Alert.alert(
                                 "Xóa hoàn toàn ô chuồng?",
                                 conHeoHienTai
-                                  ? `Ô chuồng [${selectedChuongGop?.tenChuong}] hiện vẫn còn ${selectedChuongGop?.tongSoCon} con heo. Xóa sẽ gỡ hẳn ô chuồng này khỏi sơ đồ trại. Hành động này KHÔNG hoàn tác được. Bạn chắc chắn chứ?`
-                                  : `Xóa hẳn ô chuồng [${selectedChuongGop?.tenChuong}] khỏi sơ đồ trại? Hành động này KHÔNG hoàn tác được.`,
+                                  ? `[${tenChuongHien(selectedChuongGop?.tenChuong)}] hiện vẫn còn ${selectedChuongGop?.tongSoCon} con heo. Xóa sẽ gỡ hẳn ô chuồng này khỏi sơ đồ trại. Hành động này KHÔNG hoàn tác được. Bạn chắc chắn chứ?`
+                                  : `Xóa hẳn [${tenChuongHien(selectedChuongGop?.tenChuong)}] khỏi sơ đồ trại? Hành động này KHÔNG hoàn tác được.`,
                                 [{ text: "Hủy", style: "cancel" }, { text: "Xóa hoàn toàn", style: "destructive", onPress: handleXoaBoHoanToanChuong }]
                               );
                             }}>
@@ -1792,7 +1878,7 @@ if (tuoiGhiSo < 1) {
                       if (sk === 'HAO_HUT' || gc.includes('[HAO HỤT]')) return { ten: 'Hao hụt', mau: '#dc3545' };
                       if (sk === 'XOA_HEO') return { ten: 'Xóa heo', mau: '#6c757d' };
                       if (sk === 'DIEU_CHINH') return { ten: 'Điều chỉnh sổ', mau: '#6c757d' };
-                      if (sk === 'LUAN_CHUYEN' || gc.includes('🚚')) { const c = capCua(log); const o = c ? (c.tenKhu === 'CHO_XEP' ? 'Ô heo chưa sắp xếp chuồng' : `${c.tenKhu} - Ô ${c.tenChuong}`) : ''; return so < 0 ? { ten: c ? `Chuyển đi tới ${o}` : 'Chuyển đi', mau: '#e65100' } : { ten: c ? `Chuyển đến từ ${o}` : 'Chuyển đến', mau: '#e65100' }; }
+                      if (sk === 'LUAN_CHUYEN' || gc.includes('🚚')) { const c = capCua(log); const o = c ? (c.tenKhu === 'CHO_XEP' ? 'Ô heo chưa sắp xếp chuồng' : `${c.tenKhu} - ${tenChuongHien(c.tenChuong)}`) : ''; return so < 0 ? { ten: c ? `Chuyển đi tới ${o}` : 'Chuyển đi', mau: '#e65100' } : { ten: c ? `Chuyển đến từ ${o}` : 'Chuyển đến', mau: '#e65100' }; }
                       if (sk === 'XOA_SACH_LOTUOI') return { ten: 'Xóa lứa', mau: '#6c757d' };
                       if (log.nguon === 'CHO_XEP') return { ten: 'Chuyển đến từ Ô heo chưa sắp xếp chuồng', mau: '#e65100' };
                       if (so > 0) return { ten: 'Nhập heo', mau: '#007bff' };
@@ -1845,7 +1931,7 @@ if (tuoiGhiSo < 1) {
                                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                     <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: loai.mau, marginRight: 9 }} />
                                     <View style={{ flex: 1 }}>
-                                      <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1a1f23' }}>{loai.ten}</Text>
+                                      <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1a1f23' }}>{loai.ten}{Array.isArray(log.anh) && log.anh.length ? `  📷${log.anh.length}` : ''}</Text>
                                       <Text style={{ fontSize: 11, color: '#8a929a', marginTop: 1 }} numberOfLines={1}>
                                         {[ngay, laMocLua(log) ? '' : `${tuanCua(log)} tuần`, hienKg(log.tongKg), nguoi].filter(Boolean).join('  ·  ')}
                                       </Text>
@@ -1857,6 +1943,7 @@ if (tuoiGhiSo < 1) {
                                   {dangMo && (
                                     <View style={{ marginTop: 6, marginLeft: 12 }}>
                                       <Text style={{ fontSize: 11.5, color: '#495057', lineHeight: 16 }}>{log.ghiChu ? log.ghiChu : 'Không có ghi chú'}</Text>
+                                      <HangAnh anh={log.anh} />
                                       <NhanNguoiNhap item={log} nhan="Người tạo" style={{ fontSize: 10.5 }} />
                                       <NutSuaXoaNhatKy log={log} loai="QUAN_SO" danhSachChuongThit={danhSachChuongThit} setDanhSachChuongThit={setDanhSachChuongThit} setDongBoStatus={setDongBoStatus} />
                                     </View>
@@ -2151,7 +2238,7 @@ if (tuoiGhiSo < 1) {
 
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   </Modal>
   {/* 🚀 ĐÃ VÁ TÁCH BIỆT: Chiếc thẻ đóng trên sập sảnh sảnh Popup Modal mẹ chính xuống ngăn nắp kịch vách! */}
 
