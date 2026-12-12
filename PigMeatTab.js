@@ -9,14 +9,13 @@ import ChonTuanGiaiDoan from './ChonTuanGiaiDoan';
 import { MaterialCommunityIcons } from '@expo/vector-icons'; // icon giống các nút trong ô chuồng // 🐷 chọn tuần theo giai đoạn (Bán / Hao hụt nhanh)
 import { duocSuaXoa, duocThem, NhanChiXem, NhanNguoiNhap, laChuTrai } from './nguoiNhap'; // 🔐 quyền + ✍️ người tạo
 
-const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLichSu, lichSuHeoThit, lichSuHeo, historyData, dataLichSu, openGiaiDoan, setOpenGiaiDoan, handleMoModalHeoThit, handleMoSuaHeoThit, handleXoaXoaNhatKyChuDong, handleXoaNhatKyChuDong,danhSachChuongThit, 
+const NoiDungHeoThit = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLichSu, lichSuHeoThit, lichSuHeo, historyData, dataLichSu, openGiaiDoan, setOpenGiaiDoan, handleMoModalHeoThit, handleMoSuaHeoThit, handleXoaXoaNhatKyChuDong, handleXoaNhatKyChuDong,danhSachChuongThit, 
   setDanhSachChuongThit, 
   WEB_APP_URL, 
   userEmail, 
   setDongBoStatus,
   cauHinhVacXinLoc, nutCapNhat }) => {
-  const banPhim = useChieuCaoBanPhim(); // ⌨️ (phải đứng TRƯỚC dòng return null bên dưới, nếu không React báo lỗi)
-  if (currentTab !== 'heo_thit') return null;
+  const banPhim = useChieuCaoBanPhim(); // ⌨️ chừa chỗ bàn phím cho cửa sổ Bán / Hao hụt nhanh
   const [tuanChon, setTuanChon] = useState(null); // { tuoi, tong } ô tuần đang chạm: xem heo tuần đó nằm ở đâu
   // 🎞 Hiệu ứng cửa sổ tuần: nền mờ dần + khung nổi nhẹ lên (phóng 0.94 -> 1). Lúc đóng giữ nguyên nội dung tới khi mờ hẳn, không bị nháy khung trống.
   const [hienTuan, setHienTuan] = useState(false);
@@ -288,5 +287,8 @@ const PigMeatTab = ({ currentTab, styles, formatVNDate, dataHeoThit, danhSachLic
     </ScrollView>
   );
 };
+
+// 🧩 Vỏ ngoài: chưa mở tab Heo thịt thì không dựng gì -> các hook bên trong luôn chạy đủ, đúng thứ tự
+const PigMeatTab = (props) => (props.currentTab === 'heo_thit' ? <NoiDungHeoThit {...props} /> : null);
 
 export default PigMeatTab;
