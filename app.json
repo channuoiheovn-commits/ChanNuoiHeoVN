@@ -2,14 +2,14 @@
   "expo": {
     "name": "PigVN",
     "slug": "channuoiheovs6",
-    "version": "6.2",
+    "version": "6.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.channuoiheovn.appnhapheo",
-      "buildNumber": "18",
+      "buildNumber": "19",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -20,7 +20,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.channuoiheovn.appnhapheo",
-      "versionCode": 12
+      "versionCode": 13
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -32,7 +32,15 @@
     },
     "plugins": [
       "@react-native-community/datetimepicker",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "PigVN cần dùng camera để chụp ảnh kèm sự kiện (hao hụt, nhật ký nái, sổ tay) làm bằng chứng cho chủ trại xem lại.",
+          "photosPermission": "PigVN cần truy cập ảnh để chủ trại chọn ảnh có sẵn (phiếu cân, hóa đơn...) đính kèm vào sự kiện.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "owner": "channuoiheo"
   }
